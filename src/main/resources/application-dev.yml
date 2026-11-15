@@ -1,0 +1,30 @@
+spring:
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/campus_scheduling}
+    username: ${DB_USERNAME:campus_dev}
+    password: ${DB_PASSWORD:campus_dev_password}
+
+  jpa:
+    show-sql: false
+
+springdoc:
+  api-docs:
+    enabled: ${SWAGGER_ENABLED:true}
+  swagger-ui:
+    enabled: ${SWAGGER_ENABLED:true}
+
+management:
+  endpoint:
+    health:
+      show-details: when-authorized
+
+app:
+  jwt:
+    # DEV ONLY. Never use this value outside local development.
+    secret: ${JWT_SECRET:dev-only-secret-do-not-use-in-production-0123456789abcdef}
+
+logging:
+  level:
+    com.campus.scheduling: DEBUG
+    org.springframework.security: INFO
+    org.hibernate.SQL: INFO

@@ -1,0 +1,209 @@
+package com.campus.scheduling.engine.wt;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.campus.scheduling.common.enums.Role;
+import com.campus.scheduling.engine.dbms.entity.User;
+import com.campus.scheduling.support.AbstractIntegrationTest;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import org.junit.jupiter.api.Test;
+
+class AuthSecurityIntegrationTest extends AbstractIntegrationTest {
+
+    private static String uniqueEmail() {
+        return "auth-" + UUID.randomUUID() + "@campus.test";
+    }
+
+    private static Map<String, Object> registration(String email, String password, String role) {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("name", "Reg User");
+        body.put("email", email);
+        body.put("password", password);
+        if (role != null) {
+            body.put("role", role);
+        }
+        return body;
+    }
+
+    private static Map<String, Object> facilityBody() {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("name", "IT-Forbidden-" + UUID.randomUUID());
+        body.put("sportType", "BADMINTON");
+        body.put("location", "Hall");
+        body.put("capacity", 8);
+        body.put("openingTime", "06:00");
+        body.put("closingTime", "22:00");
+        return body;
+    }
+
+    // ------------------------------------------------------------------ registration
+
+    @Test
+    void registrationCreatesAStudentAndNeverReturnsCredentials() throws Exception {
+        String email = uniqueEmail();
+
+        postJson("/api/v1/auth/register", null, registration(email, PASSWORD, null))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.role").value("STUDENT"))
+                .andExpect(jsonPath("$.data.email").value(email))
+                .andExpect(jsonPath("$.data.passwordHash").doesNotExist())
+                .andExpect(jsonPath("$.data.password").doesNotExist());
+    }
+
+    @Test
+    void facultyStaffMayBeRequestedButAdministrativeRolesMayNot() throws Exception {
+        postJson("/api/v1/auth/register", null, registration(uniqueEmail(), PASSWORD, "FACULTY_STAFF"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.role").value("FACULTY_STAFF"));
+
+        postJson("/api/v1/auth/register", null, registration(uniqueEmail(), PASSWORD, "SYSTEM_ADMIN"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error.code").value("ACCESS_DENIED"));
+        postJson("/api/v1/auth/register", null, registration(uniqueEmail(), PASSWORD, "INSTITUTIONAL_ADMIN"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void aDuplicateEmailIsRejected() throws Exception {
+        String email = uniqueEmail();
+        postJson("/api/v1/auth/register", null, registration(email, PASSWORD, null)).andExpect(status().isCreated());
+
+        postJson("/api/v1/auth/register", null, registration(email.toUpperCase(), PASSWORD, null))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error.code").value("DUPLICATE_RESOURCE"));
+    }
+
+    @Test
+    void weakPasswordsAndBadEmailsAreRejectedWithFieldViolations() throws Exception {
+        postJson("/api/v1/auth/register", null, registration(uniqueEmail(), "short", null))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"))
+                .andExpect(jsonPath("$.error.violations[?(@.field=='password')]").isNotEmpty());
+
+        postJson("/api/v1/auth/register", null, registration("not-an-email", PASSWORD, null))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.violations[?(@.field=='email')]").isNotEmpty());
+    }
+
+    // ------------------------------------------------------------------ login
+
+    @Test
+    void loginReturnsATokenThatWorks() throws Exception {
+        User user = newUser(Role.STUDENT);
+
+        String token = read(postJson("/api/v1/auth/login", null,
+                Map.of("email", user.getEmail(), "password", PASSWORD))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.tokenType").value("Bearer"))
+                .andExpect(jsonPath("$.data.user.email").value(user.getEmail()))
+                .andExpect(jsonPath("$.data.user.passwordHash").doesNotExist()))
+                .at("/data/token").asText();
+        assertThat(token).isNotBlank();
+
+        getJson("/api/v1/facilities", token).andExpect(status().isOk());
+    }
+
+    @Test
+    void everyLoginFailureLooksTheSame() throws Exception {
+        User user = newUser(Role.STUDENT);
+        User disabled = newUser(Role.STUDENT);
+        jdbcTemplate.update("update users set active = false where id = ?", disabled.getId());
+
+        List<Map<String, Object>> attempts = List.of(
+                Map.of("email", user.getEmail(), "password", "Wrong-Passw0rd-1"),
+                Map.of("email", "nobody-" + UUID.randomUUID() + "@campus.test", "password", PASSWORD),
+                Map.of("email", disabled.getEmail(), "password", PASSWORD));
+
+        String firstMessage = null;
+        for (Map<String, Object> attempt : attempts) {
+            var body = read(postJson("/api/v1/auth/login", null, attempt)
+                    .andExpect(status().isUnauthorized())
+                    .andExpect(jsonPath("$.error.code").value("INVALID_CREDENTIALS")));
+            String message = body.at("/error/message").asText();
+            if (firstMessage == null) {
+                firstMessage = message;
+            }
+            assertThat(message).isEqualTo(firstMessage);
+        }
+    }
+
+    // ------------------------------------------------------------------ tokens
+
+    @Test
+    void protectedEndpointsRequireAValidToken() throws Exception {
+        getJson("/api/v1/facilities", null)
+                .andExpect(status().isUnauthorized())
+                .andExpect(header().string("WWW-Authenticate", "Bearer"))
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.error.code").value("AUTHENTICATION_REQUIRED"));
+
+        getJson("/api/v1/facilities", "not.a.jwt").andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void aTokenStopsWorkingWhenTheAccountIsDeactivated() throws Exception {
+        User user = newUser(Role.STUDENT);
+        String token = tokenFor(user);
+        getJson("/api/v1/facilities", token).andExpect(status().isOk());
+
+        jdbcTemplate.update("update users set active = false where id = ?", user.getId());
+
+        getJson("/api/v1/facilities", token).andExpect(status().isUnauthorized());
+    }
+
+    // ------------------------------------------------------------------ authorization matrix
+
+    @Test
+    void studentsCannotUseAdministrativeEndpoints() throws Exception {
+        String token = tokenFor(newUser(Role.STUDENT));
+
+        getJson("/api/v1/bookings", token).andExpect(status().isForbidden());
+        getJson("/api/v1/admin/audit-logs", token).andExpect(status().isForbidden());
+        getJson("/api/v1/admin/performance", token).andExpect(status().isForbidden());
+        postJson("/api/v1/admin/facilities", token, facilityBody()).andExpect(status().isForbidden());
+        postJson("/api/v1/scheduling/optimize", token, Map.of("requests", List.of()))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error.code").value("ACCESS_DENIED"));
+        getJson("/actuator/metrics", token).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void institutionalAdminsManageBookingsButCannotReadAuditOrPerformance() throws Exception {
+        String token = tokenFor(newUser(Role.INSTITUTIONAL_ADMIN));
+
+        getJson("/api/v1/bookings", token).andExpect(status().isOk());
+        getJson("/api/v1/admin/audit-logs", token).andExpect(status().isForbidden());
+        getJson("/api/v1/admin/performance", token).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void systemAdminsCanReadAuditAndPerformance() throws Exception {
+        String token = tokenFor(newUser(Role.SYSTEM_ADMIN));
+
+        getJson("/api/v1/admin/audit-logs", token).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.content").isArray());
+        getJson("/api/v1/admin/performance", token).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.metricsScope").isNotEmpty());
+    }
+
+    @Test
+    void actuatorMetricsRequireALogin() throws Exception {
+        getJson("/actuator/metrics", null).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void unknownPathsReturnTheStandardNotFoundEnvelope() throws Exception {
+        String token = tokenFor(newUser(Role.STUDENT));
+
+        getJson("/api/v1/does-not-exist", token)
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error.code").value("RESOURCE_NOT_FOUND"));
+    }
+}
