@@ -93,3 +93,15 @@ roles and only when every override rule in the README is satisfied.
 | 422 | `BUSINESS_RULE_VIOLATION` | Duration, grid, hours, capacity, maintenance, past or too-distant date |
 | 503 | `RESOURCE_BUSY` | Lock timeout or deadlock persisted after retries; sent with `Retry-After: 1`. Safe to retry. |
 | 500 | `INTERNAL_ERROR` | Unexpected error; details are logged server-side only |
+
+## Booking waitlist
+
+All waitlist endpoints require authentication.
+
+| Method and path | Behavior |
+|---|---|
+| `POST /api/v1/waitlist` | Join an occupied slot using the booking fields `facilityId`, `date`, `startTime`, `endTime`, `participantCount`, `category`, and optional `purpose`. Returns the existing entry if you are already waiting for the same slot. |
+| `GET /api/v1/waitlist/my` | List your entries. A populated `promotedBookingId` identifies the confirmed booking. |
+| `PATCH /api/v1/waitlist/{id}/leave` | Remove your pending entry. Returns HTTP 204 on success. |
+
+When a cancellation, reschedule, or priority override frees time, the server checks overlapping waitlist entries in priority order. Accounts with a stored `@kletech.ac.in` email address go first, followed by other accounts, including `@gmail.com`. Earlier joins go first within each group. The server checks that the requested slot is valid and available before creating a confirmed booking.

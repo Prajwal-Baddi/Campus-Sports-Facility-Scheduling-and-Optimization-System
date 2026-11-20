@@ -1,7 +1,9 @@
 package com.campus.scheduling.engine.os.service;
 
 import java.time.Clock;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -19,6 +21,7 @@ import com.campus.scheduling.common.exception.InvalidStateTransitionException;
 import com.campus.scheduling.common.exception.OperationNotPermittedException;
 import com.campus.scheduling.common.exception.ResourceNotFoundException;
 import com.campus.scheduling.engine.daa.model.AllocationDecision;
+import com.campus.scheduling.engine.daa.model.RejectionCode;
 import com.campus.scheduling.engine.daa.model.RequestAnalysis;
 import com.campus.scheduling.engine.daa.model.SchedulingRequest;
 import com.campus.scheduling.engine.daa.model.TimeInterval;
@@ -32,6 +35,8 @@ import com.campus.scheduling.engine.dbms.entity.User;
 import com.campus.scheduling.engine.dbms.service.AuditService;
 import com.campus.scheduling.engine.dbms.service.BookingDataService;
 import com.campus.scheduling.engine.dbms.service.UserDataService;
+import com.campus.scheduling.engine.dbms.service.WaitlistDataService;
+import com.campus.scheduling.engine.dbms.service.WaitlistDataService.Entry;
 import com.campus.scheduling.engine.os.concurrency.BookingConsistencyChecker;
 import com.campus.scheduling.engine.os.concurrency.BookingLockService;
 import com.campus.scheduling.engine.os.concurrency.LockedBooking;
@@ -66,6 +71,7 @@ public class BookingWorkflowService {
     private final UserDataService userDataService;
     private final AuditService auditService;
     private final Clock clock;
+    private final WaitlistDataService waitlist;
 
     public BookingWorkflowService(TransactionalExecutor executor,
                                   BookingLockService lockService,
@@ -76,7 +82,8 @@ public class BookingWorkflowService {
                                   BookingDataService bookingDataService,
                                   UserDataService userDataService,
                                   AuditService auditService,
-                                  Clock clock) {
+                                  Clock clock,
+                                  WaitlistDataService waitlist) {
         this.executor = executor;
         this.lockService = lockService;
         this.consistencyChecker = consistencyChecker;
@@ -87,6 +94,7 @@ public class BookingWorkflowService {
         this.userDataService = userDataService;
         this.auditService = auditService;
         this.clock = clock;
+        this.waitlist = waitlist;
     }
 
     // ------------------------------------------------------------------ create (with optional override)
@@ -144,6 +152,12 @@ public class BookingWorkflowService {
                 decision.policyReference(), blankToNull(request.purpose())));
 
         writeCreateAudit(user, booking, decision, request, victims);
+
+        if (!victims.isEmpty()) {
+            LocalTime releasedStart = victims.stream().map(Booking::getStartTime).min(LocalTime::compareTo).orElseThrow();
+            LocalTime releasedEnd = victims.stream().map(Booking::getEndTime).max(LocalTime::compareTo).orElseThrow();
+            promoteWaitlist(facility, request.date(), releasedStart, releasedEnd);
+        }
 
         List<Long> displacedIds = victims.stream().map(Booking::getId).toList();
         return new CreateAttempt(new BookingWorkflowResult(BookingView.from(booking), displacedIds), null);
@@ -252,6 +266,7 @@ public class BookingWorkflowService {
             metadata.put("endTime", saved.getEndTime().toString());
             auditService.record(actor.getId(), AuditAction.BOOKING_CANCELLED, AuditLog.ENTITY_BOOKING,
                     saved.getId(), reason, auditService.toMetadata(metadata));
+            promoteWaitlist(locked.facility(), saved.getBookingDate(), saved.getStartTime(), saved.getEndTime());
             return BookingView.from(saved);
         });
     }
@@ -319,13 +334,78 @@ public class BookingWorkflowService {
             metadata.put("toEndTime", target.end().toString());
             metadata.put("ownerUserId", booking.getUser().getId());
 
+            LocalDate oldDate = booking.getBookingDate();
+            LocalTime oldStart = booking.getStartTime();
+            LocalTime oldEnd = booking.getEndTime();
             booking.reschedule(command.newDate(), target.start(), target.end());
             Booking saved = bookingDataService.save(booking);
 
             auditService.record(actor.getId(), AuditAction.BOOKING_RESCHEDULED, AuditLog.ENTITY_BOOKING,
                     saved.getId(), blankToNull(command.reason()), auditService.toMetadata(metadata));
+            promoteWaitlist(facility, oldDate, oldStart, oldEnd);
             return BookingView.from(saved);
         });
+    }
+
+    public Entry joinWaitlist(SchedulingRequest request) {
+        TimeInterval interval = requestValidator.requireValid(request).interval();
+        return executor.execute("waitlist.join", () -> {
+            User user = requireCurrentUser(request.requesterId(), request.requesterRole());
+            Facility facility = lockService.lockFacility(request.facilityId());
+            return waitlist.pending(request).orElseGet(() -> {
+                SlotInspection inspection = consistencyChecker.inspect(
+                        facility, request.date(), interval.start(), interval.end(), null);
+                AllocationDecision decision = allocationDecider.decide(request, facility, inspection);
+                if (decision.isAllocated()) {
+                    throw new BusinessRuleViolationException("This slot is available. Create a booking instead.");
+                }
+                if (decision.rejectionReasons().size() != 1
+                        || decision.rejectionReasons().getFirst().code() != RejectionCode.SLOT_OCCUPIED) {
+                    throw AllocationRejections.toException(decision);
+                }
+                if (inspection.conflicts().stream().anyMatch(booking -> booking.getUser().getId().equals(user.getId()))) {
+                    throw new BusinessRuleViolationException("You already hold an overlapping booking.");
+                }
+                return waitlist.add(request);
+            });
+        });
+    }
+
+    public List<Entry> listWaitlist(long userId) {
+        return waitlist.mine(userId);
+    }
+
+    public void leaveWaitlist(long id, long userId) {
+        executor.run("waitlist.leave", () -> {
+            Entry entry = waitlist.owned(id, userId)
+                    .orElseThrow(() -> new ResourceNotFoundException("Waitlist entry", id));
+            lockService.lockFacility(entry.facilityId());
+            if (!waitlist.removePending(id, userId)) {
+                throw new InvalidStateTransitionException("The waitlist entry is no longer pending.");
+            }
+        });
+    }
+
+    private void promoteWaitlist(Facility facility, LocalDate date, LocalTime start, LocalTime end) {
+        for (var candidate : waitlist.candidates(facility.getId(), date, start, end)) {
+            SchedulingRequest request = candidate.entry().request(candidate.userId(), candidate.role());
+            if (!requestValidator.analyze(request).isValid()) {
+                continue;
+            }
+            SlotInspection inspection = consistencyChecker.inspect(
+                    facility, date, request.startTime(), request.endTime(), null);
+            AllocationDecision decision = allocationDecider.decide(request, facility, inspection);
+            if (!decision.isAllocated()) {
+                continue;
+            }
+
+            User user = userDataService.getById(candidate.userId());
+            Booking booking = bookingDataService.save(new Booking(user, facility, date,
+                    request.startTime(), request.endTime(), request.participantCount(), request.category(),
+                    decision.requestWeight(), decision.policyReference(), blankToNull(request.purpose())));
+            waitlist.markPromoted(candidate.entry().id(), booking.getId());
+            writeCreateAudit(user, booking, decision, request, List.of());
+        }
     }
 
     // ------------------------------------------------------------------ helpers
