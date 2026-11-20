@@ -2,6 +2,8 @@
 
 A campus-focused sports facility booking application designed to coordinate shared facilities, prevent overlapping reservations, and support reliable scheduling decisions. The project combines **Operating Systems**, **Database Management Systems**, **Design and Analysis of Algorithms**, and **Web Technologies** within a layered application.
 
+> **Project status:** This README describes the project's architecture and intended functionality. The PostgreSQL core schema and Spring Boot development setup are established; features such as a dedicated persistent waitlist and automatic waitlist promotion should be marked complete only after their implementation and tests are verified.
+
 ## 1. Problem Statement
 
 Students, faculty, and institutional administrators share limited sports facilities. Competing booking requests, overlapping time slots, scheduled maintenance, and different institutional priorities make manual or basic reservation workflows difficult to manage. The system aims to make bookings more consistent, help users identify feasible alternatives, and improve the use of shared campus resources.
@@ -14,7 +16,7 @@ Students, faculty, and institutional administrators share limited sports facilit
 - Apply institution-defined allocation priorities when evaluating eligible competing requests.
 - Suggest feasible alternative slots or facilities when requested options are unavailable.
 - Preserve booking status, cancellation history, and auditable administrative activity.
-- Support waitlist-based reallocation with campus email priority.
+- Support waitlist-based reallocation as an extension to basic booking workflows.
 
 ## 3. Technology Stack
 
@@ -93,13 +95,13 @@ The project's requirements baseline includes:
 - Alternative time-slot and capacity-aware facility recommendations.
 - Booking cancellation, booking history, and audit tracking.
 - Administrative monitoring and reporting.
-- Persistent waitlist with automatic promotion when bookings release slots. Campus email addresses take priority, with join order within each group.
+- **Planned/extension scope:** Persistent waitlist registration and automatic allocation when slots become available.
 
 The functional-requirements portfolio is a **specification/demo of intended behavior**, not proof that every listed capability is deployed or tested.
 
 ## 7. Database Design
 
-The schema supplied in **Flyway migrations V1–V7** contains six application tables:
+The core schema supplied in **Flyway migrations V1–V5** contains five application tables:
 
 | Table | Purpose |
 | --- | --- |
@@ -108,7 +110,6 @@ The schema supplied in **Flyway migrations V1–V7** contains six application ta
 | `bookings` | Facility requests, booking intervals, status, category, and priority information |
 | `maintenance_periods` | Time intervals when a facility cannot be booked |
 | `audit_logs` | Actor, action, entity reference, reason, and occurrence time |
-| `booking_waitlist` | Pending requests and their resulting bookings after promotion |
 
 ### Relationships
 
@@ -125,14 +126,12 @@ src/main/resources/db/migration/
 ├── V2__create_indexes.sql
 ├── V3__seed_reference_data.sql
 ├── V4__add_maintenance_audit_action.sql
-├── V5__add_historical_booking_statuses.sql
-├── V6__enforce_normalized_user_emails.sql
-└── V7__create_booking_waitlist.sql
+└── V5__add_historical_booking_statuses.sql
 ```
 
 The database uses indexes to support availability, booking history, maintenance checks, and audit queries. The unique confirmed-slot constraint prevents duplicate confirmed **start times** per facility/date; by itself it does **not** rule out all partially overlapping time intervals. Application conflict checking plus the concurrency protocol are therefore required.
 
-Migration V7 adds the `booking_waitlist` table. It stores pending requests and links promoted entries to their resulting bookings.
+> **Waitlist note:** The V1–V5 schema does not define a `waitlist` table or a `priority_requests` table. If those features are implemented, document their later migrations and corresponding tests here. Booking priorities are already represented in the core `bookings` table through `priority_weight` and `policy_reference`.
 
 ## 8. Development Setup
 
@@ -254,6 +253,7 @@ project-root/
 
 ## 12. Future Improvements
 
+- Complete and test persistent waitlist management and automatic promotion if not yet implemented.
 - Add calendar integration and user notifications where required.
 - Benchmark response times and concurrency behaviour on the actual dataset.
 - Improve allocation and utilization reporting using measured usage patterns.
