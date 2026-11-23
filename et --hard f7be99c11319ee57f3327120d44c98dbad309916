@@ -1,6 +1,0 @@
-[33ma5ff490[m[33m ([m[1;36mHEAD[m[33m -> [m[1;32mmain[m[33m)[m Revert "feat: implement waitlist functionality with promotion logic and API endpoints"
-[33mc8446b5[m[33m ([m[1;31morigin/main[m[33m)[m feat: implement waitlist functionality with promotion logic and API endpoints
-[33me790355[m Refactor JWT service tests and integration test base class
-[33mf7be99c[m docs: update README.md with comprehensive project overview, architecture, and setup instructions
-[33mb4b5c63[m feat: implement campus sports facility scheduling backend
-[33mdb21f1e[m Add README.md with project overview, features, architecture, and setup instructions
