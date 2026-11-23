@@ -1,3 +1,4 @@
+
 package com.campus.scheduling.engine.dbms.entity;
 
 import java.util.Locale;
@@ -23,9 +24,15 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
 /**
- * Application user (E4). The password is stored only as a hash and the hash is never
- * exposed through DTOs. This class deliberately has no {@code toString()}, so the hash
- * cannot leak into logs.
+ * Application user (E4).
+ *
+ * The password is stored only as a hash and is never exposed through DTOs.
+ *
+ * Email verification is required before a user can receive the
+ * institutional email-domain priority bonus.
+ *
+ * This class deliberately has no toString() implementation to prevent
+ * accidental exposure of password hashes.
  */
 @Entity
 @Table(name = "users")
@@ -60,8 +67,17 @@ public class User extends AuditableEntity {
     @Column(name = "active", nullable = false)
     private boolean active = true;
 
+    /**
+     * Indicates whether the user has verified ownership of their
+     * registered email address.
+     *
+     * Defaults to false for all newly created accounts.
+     */
+    @Column(name = "email_verified", nullable = false)
+    private boolean emailVerified = false;
+
     protected User() {
-        // required by JPA
+        // Required by JPA.
     }
 
     public User(String name, String email, String passwordHash, Role role) {
@@ -70,13 +86,19 @@ public class User extends AuditableEntity {
         this.passwordHash = passwordHash;
         this.role = role;
         this.active = true;
+        this.emailVerified = false;
     }
 
     /**
-     * Canonical email form used for storage and lookup: trimmed and lower-cased.
+     * Canonical email format used for storage and lookup.
+     *
+     * Removes surrounding whitespace and converts the address
+     * to lowercase using a locale-independent conversion.
      */
     public static String normalizeEmail(String rawEmail) {
-        return rawEmail == null ? null : rawEmail.trim().toLowerCase(Locale.ROOT);
+        return rawEmail == null
+                ? null
+                : rawEmail.trim().toLowerCase(Locale.ROOT);
     }
 
     @PrePersist
@@ -101,8 +123,19 @@ public class User extends AuditableEntity {
         return email;
     }
 
+    /**
+     * Changing the email address invalidates the previous verification.
+     *
+     * Setting the same normalized email preserves verification status.
+     */
     public void setEmail(String email) {
-        this.email = normalizeEmail(email);
+        String normalizedEmail = normalizeEmail(email);
+
+        if (!java.util.Objects.equals(this.email, normalizedEmail)) {
+            this.emailVerified = false;
+        }
+
+        this.email = normalizedEmail;
     }
 
     public String getPasswordHash() {
@@ -129,14 +162,33 @@ public class User extends AuditableEntity {
         this.active = active;
     }
 
+    /**
+     * Whether the registered email address has been verified.
+     */
+    public boolean isEmailVerified() {
+        return emailVerified;
+    }
+
+    /**
+     * Updates the email verification state.
+     *
+     * This method must only be called with true by a trusted
+     * backend verification process.
+     */
+    public void setEmailVerified(boolean emailVerified) {
+        this.emailVerified = emailVerified;
+    }
+
     @Override
     public boolean equals(Object o) {
         if (this == o) {
             return true;
         }
+
         if (!(o instanceof User other)) {
             return false;
         }
+
         return getId() != null && getId().equals(other.getId());
     }
 
