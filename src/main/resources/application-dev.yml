@@ -4,7 +4,7 @@ spring:
     username: ${DB_USERNAME:campus_dev}
     password: ${DB_PASSWORD:campus_dev_password}
 
-   mail:
+  mail:
     host: ${MAIL_HOST:smtp.gmail.com}
     port: ${MAIL_PORT:587}
     username: ${MAIL_USERNAME:}
