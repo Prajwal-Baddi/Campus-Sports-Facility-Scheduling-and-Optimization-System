@@ -1,0 +1,429 @@
+:root {
+  --surface: #fff;
+  --surface-hover: #f1f5f7;
+  --text: #182b3a;
+  --chart-grid: #e6ebee;
+  --chart-bar: #28735f;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  color: #e2ebf1;
+  background: #10191f;
+  --surface: #18242d;
+  --surface-hover: #24343e;
+  --text: #e2ebf1;
+  --muted: #a7b7c3;
+  --line: #30424e;
+  --chart-grid: #354955;
+  --chart-bar: #70cba5;
+}
+/* Theme controls use the same tokens in public and authenticated layouts. */
+.theme-toggle {
+  color: var(--text);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  min-width: 40px;
+  min-height: 40px;
+}
+.theme-toggle:hover {
+  background: var(--surface-hover);
+}
+.auth-theme-toggle {
+  position: absolute;
+  right: 25px;
+  top: 24px;
+  z-index: 5;
+}
+.auth-form-side {
+  position: relative;
+}
+.appearance-settings {
+  margin-top: 25px;
+}
+.appearance-settings fieldset {
+  border: 0;
+  padding: 0;
+  margin: 20px 0 0;
+  min-width: 0;
+}
+.theme-options {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.theme-option {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 18px;
+  margin: 0;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  border-radius: 8px;
+  cursor: pointer;
+  min-width: 130px;
+}
+.theme-option input {
+  width: 16px;
+  height: 16px;
+  min-height: 16px;
+  accent-color: #337e5e;
+  margin: 0;
+}
+.theme-option.selected {
+  border-color: #5d9a7c;
+  background: #eef6ef;
+  color: #246b55;
+}
+/* Main surfaces and controls */
+:root[data-theme="dark"]
+  :is(
+    .sidebar,
+    .panel,
+    .stat-card,
+    .facility-card,
+    .filter-bar,
+    .dropdown,
+    .auth-layout,
+    .auth-form-side,
+    .skip-link,
+    .skeleton,
+    .toast,
+    dialog.modal
+  ) {
+  background: var(--surface);
+  color: var(--text);
+  border-color: var(--line);
+  box-shadow: 0 3px 15px #00000012;
+}
+:root[data-theme="dark"] .topbar {
+  background: #15212aee;
+}
+:root[data-theme="dark"] :is(input, select, textarea) {
+  background-color: #121f28;
+  color: var(--text);
+  border-color: #405360;
+}
+:root[data-theme="dark"] input::placeholder,
+:root[data-theme="dark"] textarea::placeholder {
+  color: #8ea3b3;
+}
+:root[data-theme="dark"] select {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none'%3E%3Cpath d='m6 8 4 4 4-4' stroke='%23afc4d2' stroke-width='1.5'/%3E%3C/svg%3E");
+}
+:root[data-theme="dark"]
+  :is(
+    label,
+    .detail-list dd,
+    .topbar-title strong,
+    td,
+    td strong,
+    .facility-facts strong,
+    .segmented button.selected,
+    .profile-copy strong
+  ) {
+  color: #d2dfe7;
+}
+:root[data-theme="dark"]
+  :is(
+    .eyebrow,
+    .campus-label,
+    .nav-divider,
+    .brand small,
+    .profile-copy small,
+    .today-label,
+    .stat-card span,
+    .stat-card small,
+    .optional,
+    .facility-meta,
+    .restriction,
+    .activity-list p,
+    td small,
+    .detail-list dt,
+    .facility-facts span,
+    .calendar-legend,
+    .pagination,
+    .metadata,
+    .auth-switch,
+    .auth-security,
+    .app-footer,
+    .sidebar-note small,
+    .collapse-control
+  ) {
+  color: #a2b5c2;
+}
+:root[data-theme="dark"]
+  :is(
+    .sidebar nav a,
+    .mobile-nav nav a,
+    .sidebar-note,
+    .icon-button,
+    .booking-tips,
+    .auth-bottom
+  ) {
+  color: #aec3cf;
+}
+:root[data-theme="dark"]
+  :is(
+    .sidebar nav a:hover,
+    .icon-button:hover,
+    .dropdown a:hover,
+    .dropdown button:hover,
+    .button.secondary:hover
+  ) {
+  background: var(--surface-hover);
+}
+:root[data-theme="dark"] :is(.sidebar nav a.active, .mobile-nav nav a.active) {
+  background: #203f36;
+  color: #a3dfbf;
+}
+:root[data-theme="dark"] :is(.dropdown a, .dropdown button, .button.secondary) {
+  color: #d1e1eb;
+}
+:root[data-theme="dark"] .button.secondary {
+  background: #20323e;
+  border-color: #405563;
+}
+:root[data-theme="dark"] :is(.text-button, .auth-switch a) {
+  color: #a4cee7;
+}
+:root[data-theme="dark"] :is(.danger-text, .field-error) {
+  color: #f3aaa0;
+}
+:root[data-theme="dark"] .success-text {
+  color: #91d9b6;
+}
+:root[data-theme="dark"] .button.primary {
+  background: #2b7257;
+}
+:root[data-theme="dark"] .button.primary:hover {
+  background: #328164;
+}
+:root[data-theme="dark"]
+  :is(
+    .card-actions,
+    .activity-list > div,
+    .detail-list > div,
+    .facility-rule,
+    .notice,
+    .booking-form-actions,
+    .alternatives-section,
+    .maintenance-result,
+    .auth-security,
+    .app-footer
+  ) {
+  border-color: var(--line);
+}
+:root[data-theme="dark"] .notice {
+  color: #9cbbc9;
+}
+:root[data-theme="dark"] .avatar {
+  background: #2c4a40;
+  color: #b7e1c6;
+}
+/* Reservations, availability, and status semantics */
+:root[data-theme="dark"] :is(.availability-panel, .booking-aside .panel) {
+  background: #192e29;
+  border-color: #345046;
+}
+:root[data-theme="dark"]
+  :is(
+    .date-tile,
+    .window-list a,
+    .time-option,
+    .booking-summary,
+    .confirmation-icon,
+    .aside-icon,
+    .empty-icon,
+    .alternative-rank,
+    .activity-icon
+  ) {
+  background: #233c31;
+  color: #b5dfb8;
+  border-color: #3d6049;
+}
+:root[data-theme="dark"] :is(.window-list a:hover, .time-option:hover) {
+  background: #2d4d3c;
+}
+:root[data-theme="dark"]
+  :is(.booking-summary > span:not(.status), .alternative-card small) {
+  color: #a3bbac;
+}
+:root[data-theme="dark"] .alternative-card {
+  background: #1b3029;
+  border-color: #3c5847;
+}
+:root[data-theme="dark"] .status {
+  background: #2b3c49;
+  color: #c1d0db;
+}
+:root[data-theme="dark"] :is(.status-confirmed, .status-completed) {
+  background: #224536;
+  color: #a3e3bb;
+}
+:root[data-theme="dark"] :is(.status-cancelled, .status-no_show) {
+  background: #482d31;
+  color: #f4b5b6;
+}
+:root[data-theme="dark"] .status-displaced {
+  background: #463b24;
+  color: #ecd294;
+}
+:root[data-theme="dark"] .override-box {
+  background: #302c1d;
+  border-color: #625132;
+}
+:root[data-theme="dark"] :is(.override-box h3, .override-box p) {
+  color: #e0c78f;
+}
+:root[data-theme="dark"] :is(.error-panel, .field-error) {
+  background: #35252a;
+  border-color: #6b4147;
+  color: #f2b1a8;
+}
+:root[data-theme="dark"] :is(.error-panel p, .error-panel ul) {
+  color: #e7b7b0;
+}
+:root[data-theme="dark"] .booking-stepper li {
+  color: #95a8b6;
+}
+:root[data-theme="dark"] .booking-stepper li > span {
+  background: #2b3b46;
+  color: #c2d0da;
+}
+:root[data-theme="dark"] .booking-stepper li.current {
+  color: #a7dfbd;
+}
+:root[data-theme="dark"] .booking-stepper li.current > span {
+  background: #2b7257;
+  color: #fff;
+  box-shadow: 0 0 0 4px #203c31;
+}
+:root[data-theme="dark"] .booking-stepper li.done > span {
+  background: #294c3c;
+  color: #b7e3c4;
+}
+/* Tables and report charts */
+:root[data-theme="dark"] :is(th, .calendar-table th) {
+  background: #1c2c37;
+  color: #b0c3d1;
+  border-color: var(--line);
+}
+:root[data-theme="dark"] :is(td, .calendar-table td, .calendar-table tbody th) {
+  border-color: #2e414d;
+}
+:root[data-theme="dark"] tbody tr:hover {
+  background: #1d303a;
+}
+:root[data-theme="dark"] .calendar-table tbody th {
+  background: var(--surface);
+  color: #a6bcca;
+}
+:root[data-theme="dark"] .calendar-table th strong {
+  color: #d3dfe6;
+}
+:root[data-theme="dark"] .calendar-table .calendar-today {
+  background: #254236;
+  color: #b0debb;
+}
+:root[data-theme="dark"] .slot.free {
+  background: #264534;
+  color: #bce0ad;
+  border-color: #41684a;
+}
+:root[data-theme="dark"] .slot.free:hover {
+  background: #335b42;
+  border-color: #659a62;
+}
+:root[data-theme="dark"] .slot.blocked {
+  background: repeating-linear-gradient(
+    135deg,
+    #25313b,
+    #25313b 4px,
+    #2b3a45 4px,
+    #2b3a45 5px
+  );
+  color: #a4b7c5;
+}
+:root[data-theme="dark"] :is(.slot.outside, .slot-loading) {
+  background: #202e38;
+  color: #a0b0bd;
+}
+:root[data-theme="dark"] .slot-error {
+  background: #442c31;
+  color: #e9b6b0;
+}
+:root[data-theme="dark"] .calendar-legend > .legend-free::before {
+  background: #264534;
+  border-color: #65895e;
+}
+:root[data-theme="dark"] .calendar-legend > .legend-blocked::before {
+  background: #2b3a45 !important;
+  border-color: #576c7b !important;
+}
+:root[data-theme="dark"] .segmented {
+  background: #101d26;
+}
+:root[data-theme="dark"] .segmented button {
+  color: #9db2c0;
+}
+:root[data-theme="dark"] .segmented button.selected {
+  background: #314550;
+}
+:root[data-theme="dark"] .skeleton div,
+:root[data-theme="dark"] .stat-skeleton {
+  background: #2b3c47;
+}
+/* Sport artwork stays distinct without bright panels. The hero retains its brand palette. */
+:root[data-theme="dark"] .sport-art {
+  background: #253f34;
+  color: #97baa3;
+}
+:root[data-theme="dark"] .sport-basketball {
+  background: #423729;
+  color: #d1b385;
+}
+:root[data-theme="dark"] .sport-cricket {
+  background: #343f2a;
+  color: #b3c58d;
+}
+:root[data-theme="dark"] .sport-football {
+  background: #2a3e4b;
+  color: #9dbdce;
+}
+:root[data-theme="dark"] .sport-table_tennis {
+  background: #383449;
+  color: #bdb0d7;
+}
+:root[data-theme="dark"] .hero-banner .sport-art {
+  background: transparent;
+  color: #c2d9af;
+}
+:root[data-theme="dark"] .theme-option.selected {
+  border-color: #82b89b;
+  background: #244337;
+  color: #b8e7c9;
+}
+:root[data-theme="dark"] dialog::backdrop {
+  background: #050b12bb;
+}
+@media (max-width: 440px) {
+  .theme-options {
+    gap: 9px;
+  }
+  .theme-option {
+    flex: 1;
+    min-width: 95px;
+    padding: 12px 9px;
+    gap: 7px;
+    font-size: 0.8125rem;
+  }
+  .topbar-right {
+    gap: 8px;
+  }
+  .auth-theme-toggle {
+    top: 16px;
+    right: 18px;
+  }
+}
