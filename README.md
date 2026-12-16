@@ -238,7 +238,6 @@ project-root/
 │   │       └── db/migration/               # Flyway SQL files
 │   └── test/                               # Automated tests
 ├── frontend/                               # React app, if colocated
-├── docs/                                   # Diagrams, portfolio, evidence
 └── README.md
 ```
 
@@ -261,11 +260,6 @@ project-root/
 
 ## 13. Documentation
 
-Include links to the following once added to the repository:
+The development profile provides [Swagger UI](http://localhost:8080/swagger-ui.html) and the [OpenAPI specification](http://localhost:8080/v3/api-docs) while the backend is running.
 
-- System architecture and engine interaction diagrams
-- Database ER diagram and Flyway migrations
-- Functional and non-functional requirements
-- Test evidence (API, SQL, concurrency, and performance)
-- Interactive requirements portfolio
-
+See the [frontend guide](frontend/README.md) for setup and testing. Planning documents and sprint reports are kept in the local documentation folder.
