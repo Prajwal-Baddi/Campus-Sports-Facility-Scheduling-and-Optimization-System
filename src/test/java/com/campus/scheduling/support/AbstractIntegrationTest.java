@@ -16,6 +16,7 @@ import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
@@ -32,6 +33,7 @@ import com.campus.scheduling.engine.dbms.service.BookingDataService;
 import com.campus.scheduling.engine.dbms.service.FacilityDataService;
 import com.campus.scheduling.engine.dbms.service.UserDataService;
 import com.campus.scheduling.engine.wt.security.JwtService;
+import com.campus.scheduling.engine.wt.service.VerificationEmailSender;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -51,6 +53,9 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 @ActiveProfiles("test")
 @Tag("integration")
 public abstract class AbstractIntegrationTest {
+
+    @MockitoBean
+    protected VerificationEmailSender verificationEmailSender;
 
     protected static final String PASSWORD = "Passw0rd-Strong1";
 

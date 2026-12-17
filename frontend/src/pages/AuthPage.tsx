@@ -9,7 +9,6 @@ import { useToast } from "../context/ToastContext";
 import { Brand } from "../components/Layout";
 import { ErrorPanel, LoadingButton } from "../components/Common";
 import { SportArt } from "../components/SportArt";
-import type { Role } from "../types";
 export default function AuthPage({ register = false }: { register?: boolean }) {
   const { signIn } = useAuth();
   const navigate = useNavigate();
@@ -27,7 +26,6 @@ export default function AuthPage({ register = false }: { register?: boolean }) {
           name: String(data.get("name")).trim(),
           email,
           password,
-          role: data.get("role") as Role,
         });
         return null;
       }
@@ -183,13 +181,7 @@ export default function AuthPage({ register = false }: { register?: boolean }) {
               )}
             </label>
             {register && (
-              <label>
-                University role
-                <select name="role" defaultValue="STUDENT">
-                  <option value="STUDENT">Student</option>
-                  <option value="FACULTY_STAFF">Faculty / staff</option>
-                </select>
-              </label>
+              <p>Faculty and staff can request access from a system administrator after signing up.</p>
             )}
             {validation && (
               <p className="field-error" role="alert">

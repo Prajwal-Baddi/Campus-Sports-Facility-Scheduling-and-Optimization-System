@@ -8,8 +8,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
 /**
- * Registration request. {@code role} is optional (default {@code STUDENT}) and may only be
- * {@code STUDENT} or {@code FACULTY_STAFF}; administrative roles are never self-assignable.
+ * Public registration creates student accounts. The optional role accepts STUDENT for older clients.
  */
 public record RegisterRequest(
         @NotBlank @Size(max = 100) String name,

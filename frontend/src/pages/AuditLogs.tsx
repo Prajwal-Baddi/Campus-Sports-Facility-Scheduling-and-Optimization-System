@@ -12,6 +12,7 @@ import {
 } from "../components/Common";
 const actions = [
   "USER_REGISTERED",
+  "FACULTY_ACCESS_CHANGED",
   "FACILITY_CREATED",
   "FACILITY_UPDATED",
   "MAINTENANCE_SCHEDULED",

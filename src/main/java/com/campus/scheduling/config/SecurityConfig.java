@@ -75,7 +75,8 @@ public class SecurityConfig {
                         .requestMatchers("/actuator/**").hasRole(SYSTEM_ADMIN)
 
                         // Administration
-                        .requestMatchers("/api/v1/admin/audit-logs", "/api/v1/admin/performance")
+                        .requestMatchers("/api/v1/admin/audit-logs", "/api/v1/admin/performance",
+                                "/api/v1/admin/faculty-access", "/api/v1/admin/faculty-access/**")
                         .hasRole(SYSTEM_ADMIN)
                         .requestMatchers("/api/v1/admin/**").hasAnyRole(ADMIN_1, ADMIN_2)
 

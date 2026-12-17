@@ -64,6 +64,7 @@ export default function Layout() {
     ...(user.role === "SYSTEM_ADMIN"
       ? [
           { to: "/admin/reports", title: "Reports", icon: ChartNoAxesCombined },
+          { to: "/admin/faculty-access", title: "Faculty access", icon: ShieldCheck },
           { to: "/admin/audit", title: "Audit logs", icon: ScrollText },
         ]
       : []),
