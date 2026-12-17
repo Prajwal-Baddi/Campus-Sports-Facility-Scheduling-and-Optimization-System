@@ -41,9 +41,10 @@ public class FacultyAccessController {
     @GetMapping
     public ApiResponse<PageResponse<FacultyAccessResponse>> list(
             @RequestParam(required = false) Integer page,
-            @RequestParam(required = false) Integer size) {
-        return ApiResponse.ok(service.list(pages.create(page, size, null, null, Map.of(),
-                Sort.by("facultyApproved", "id"))));
+            @RequestParam(required = false) Integer size,
+            @RequestParam(required = false) @Size(max = 255) String search) {
+        return ApiResponse.ok(service.list(search, pages.create(page, size, null, null, Map.of(),
+                Sort.by("id"))));
     }
 
     @PatchMapping

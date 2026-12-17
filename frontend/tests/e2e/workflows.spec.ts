@@ -332,33 +332,49 @@ test("public registration then login stores the returned session and protects ad
   expect(calls.filter((c) => c.path === "/admin/performance")).toHaveLength(0);
   expect(calls.find((c) => c.path === "/auth/register")?.body).not.toHaveProperty("role");
 });
-test("system administrator can review and approve pending faculty access", async ({ page }) => {
+test("system administrator can find and approve a student account for faculty access", async ({ page }) => {
   await signedIn(page, "SYSTEM_ADMIN");
   await mockBackend(page);
   const account = {
     id: 18,
     name: "Campus Staff",
     email: "staff@example.com",
-    assignedRole: "FACULTY_STAFF",
+    assignedRole: "STUDENT",
+    effectiveRole: "STUDENT",
     approved: false,
+    active: true,
   };
+  const admin = { ...account, id: 19, email: "admin@example.com", assignedRole: "SYSTEM_ADMIN", effectiveRole: "SYSTEM_ADMIN" };
+  const legacyFaculty = { ...account, id: 20, email: "legacy@example.com", assignedRole: "FACULTY_STAFF", effectiveRole: "OTHERS" };
+  const accounts = [account, admin, legacyFaculty];
   const decisions: unknown[] = [];
   await page.route("**/api/v1/admin/faculty-access*", async (route) => {
     if (route.request().method() === "PATCH") {
       decisions.push(route.request().postDataJSON());
       account.approved = true;
+      account.assignedRole = "FACULTY_STAFF";
+      account.effectiveRole = "FACULTY_STAFF";
       return route.fulfill({ json: { success: true, data: account } });
     }
+    const search = new URL(route.request().url()).searchParams.get("search");
+    const content = search ? accounts.filter((row) => row.email.includes(search)) : accounts;
     return route.fulfill({
       json: {
         success: true,
-        data: { content: [account], totalElements: 1, totalPages: 1 },
+        data: { content, totalElements: content.length, totalPages: 1 },
       },
     });
   });
 
   await page.goto("/admin/faculty-access");
-  await expect(page.getByText("Pending review")).toBeVisible();
+  await expect(page.getByRole("cell", { name: "Student", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Review admin@example.com" })).toBeDisabled();
+  const legacyRow = page.getByRole("row").filter({ hasText: "legacy@example.com" });
+  await expect(legacyRow.getByRole("cell", { name: "Others", exact: true })).toBeVisible();
+  await expect(legacyRow.getByRole("cell", { name: "Pending review", exact: true })).toBeVisible();
+  await page.getByLabel("Search users").fill("staff@example.com");
+  await page.getByRole("button", { name: "Search", exact: true }).click();
+  await expect(page.getByRole("cell", { name: "admin@example.com" })).toHaveCount(0);
   await page.getByRole("button", { name: "Review staff@example.com" }).click();
   await expect(page.getByLabel("Account email")).toHaveValue("staff@example.com");
   await page.getByLabel("Decision").selectOption("approve");

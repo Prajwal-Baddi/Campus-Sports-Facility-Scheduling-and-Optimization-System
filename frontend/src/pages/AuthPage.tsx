@@ -181,7 +181,7 @@ export default function AuthPage({ register = false }: { register?: boolean }) {
               )}
             </label>
             {register && (
-              <p>Faculty and staff can request access from a system administrator after signing up.</p>
+              <p>Contact a system administrator after signing up if you need faculty access.</p>
             )}
             {validation && (
               <p className="field-error" role="alert">

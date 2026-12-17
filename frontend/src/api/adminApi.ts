@@ -11,8 +11,8 @@ import type {
   Performance,
 } from "../types";
 export const adminApi = {
-  facultyAccess: (page: number) =>
-    get<Page<FacultyAccess>>("/admin/faculty-access", { page, size: 15 }),
+  facultyAccess: (page: number, search: string) =>
+    get<Page<FacultyAccess>>("/admin/faculty-access", { page, size: 15, search: search || undefined }),
   decideFacultyAccess: (body: { email: string; approved: boolean; reason: string }) =>
     patch<FacultyAccess>("/admin/faculty-access", body),
   createFacility: (body: FacilityInput) =>

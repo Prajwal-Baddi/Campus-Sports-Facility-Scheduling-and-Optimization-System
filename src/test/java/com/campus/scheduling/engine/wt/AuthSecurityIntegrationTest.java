@@ -115,6 +115,16 @@ class AuthSecurityIntegrationTest extends AbstractIntegrationTest {
         patchJson(endpoint, tokenFor(student), approval).andExpect(status().isForbidden());
         patchJson(endpoint, institutionToken, approval).andExpect(status().isForbidden());
         getJson(endpoint, institutionToken).andExpect(status().isForbidden());
+        getJson(endpoint, tokenFor(student)).andExpect(status().isForbidden());
+        getJson(endpoint + "?search=" + student.getEmail().toUpperCase(), systemToken)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.totalElements").value(1))
+                .andExpect(jsonPath("$.data.content[0].assignedRole").value("STUDENT"))
+                .andExpect(jsonPath("$.data.content[0].active").value(true))
+                .andExpect(jsonPath("$.data.content[0].passwordHash").doesNotExist());
+        getJson(endpoint + "?search=" + systemAdmin.getEmail(), systemToken)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.content[0].assignedRole").value("SYSTEM_ADMIN"));
         patchJson(endpoint, systemToken, Map.of("email", systemAdmin.getEmail(),
                 "approved", false, "reason", "Test admin protection")).andExpect(status().isForbidden());
         patchJson(endpoint, systemToken, Map.of("email", student.getEmail(), "approved", true))
@@ -152,6 +162,11 @@ class AuthSecurityIntegrationTest extends AbstractIntegrationTest {
         postJson("/api/v1/bookings", facultyToken, body).andExpect(status().isForbidden());
 
         String admin = tokenFor(newUser(Role.SYSTEM_ADMIN));
+        getJson("/api/v1/admin/faculty-access?search=" + faculty.getEmail(), admin)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.content[0].assignedRole").value("FACULTY_STAFF"))
+                .andExpect(jsonPath("$.data.content[0].effectiveRole").value("OTHERS"))
+                .andExpect(jsonPath("$.data.content[0].approved").value(false));
         patchJson("/api/v1/admin/faculty-access", admin, Map.of("email", faculty.getEmail(),
                 "approved", true, "reason", "Confirmed on staff roster")).andExpect(status().isOk());
 

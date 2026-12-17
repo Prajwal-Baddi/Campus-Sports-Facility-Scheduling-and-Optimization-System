@@ -2,6 +2,7 @@ package com.campus.scheduling.engine.wt.service;
 
 import java.util.Map;
 
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -29,8 +30,11 @@ public class FacultyAccessService {
         this.audit = audit;
     }
 
-    public PageResponse<FacultyAccessResponse> list(Pageable pageable) {
-        return PageResponse.from(users.findByRole(Role.FACULTY_STAFF, pageable), FacultyAccessResponse::from);
+    public PageResponse<FacultyAccessResponse> list(String search, Pageable pageable) {
+        String term = search == null ? "" : search.strip();
+        Page<User> result = term.isEmpty() ? users.findAll(pageable)
+                : users.findByNameContainingIgnoreCaseOrEmailContainingIgnoreCase(term, term, pageable);
+        return PageResponse.from(result, FacultyAccessResponse::from);
     }
 
     @Transactional

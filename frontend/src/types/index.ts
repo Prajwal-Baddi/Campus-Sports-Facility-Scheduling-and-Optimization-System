@@ -11,7 +11,9 @@ export interface FacultyAccess {
   name: string;
   email: string;
   assignedRole: Role;
+  effectiveRole: Role;
   approved: boolean;
+  active: boolean;
 }
 
 export interface User {

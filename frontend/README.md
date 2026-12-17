@@ -76,7 +76,7 @@ Cancellation and rescheduling use explicit dialogs, wait for server success, and
 
 The server-returned token and account summary are stored in sessionStorage for the current tab session. JWTs and passwords are not logged. The HTTP client adds Authorization headers only to authenticated API requests. Logout and protected-route 401 responses clear the session and query cache; an expiry timer also ends expired sessions.
 
-Navigation and routes check roles for usability. Backend route, ownership, category and override checks remain authoritative. Public signup creates student accounts. System administrators can review legacy accounts and approve or revoke faculty permissions from Faculty access after checking the official staff roster. The V9 migration puts existing faculty accounts in pending review with student permissions. Sign in again after approval to refresh the browser's role display. Because the backend has no current-user endpoint, the displayed account summary comes from login and does not automatically refresh role or name changes; server authorization continues to use current database permissions on each authenticated request.
+Public signup assigns Student or Others based on the email domain. System administrators can search all accounts and approve or revoke faculty permissions from Faculty access after checking the official staff roster. Accounts awaiting faculty approval use the permissions assigned to their email domain. The frontend refreshes the account summary with the current-user endpoint. The API reads current permissions for authenticated requests.
 
 ## Data scope and unsupported backend features
 
