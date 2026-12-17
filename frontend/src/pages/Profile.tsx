@@ -2,10 +2,20 @@ import { ThemeSettings } from "../components/ThemeSettings";
 import { ShieldCheck, LogOut, UserRound } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { label, formatInstant, zone } from "../utils/domain";
-import { Notice, PageHeading } from "../components/Common";
+import { ErrorPanel, LoadingButton, Notice, PageHeading } from "../components/Common";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { authApi } from "../api/authApi";
 export default function Profile() {
   const { session, logout } = useAuth();
   const u = session!.user;
+  const hasCampusEmail = u.email.toLowerCase().endsWith("@kletech.ac.in");
+  const priority = useQuery({
+    queryKey: ["email-priority", u.id],
+    queryFn: authApi.emailPriorityStatus,
+    enabled: hasCampusEmail,
+    staleTime: 0,
+  });
+  const verification = useMutation({ mutationFn: authApi.requestVerification });
   return (
     <>
       <PageHeading
@@ -42,6 +52,33 @@ export default function Profile() {
               <dd>{formatInstant(u.createdAt)}</dd>
             </div>
           </dl>
+          {hasCampusEmail && (
+            <section className="form-stack" aria-label="Booking priority">
+              <h3>Booking priority</h3>
+              {priority.isPending && <p role="status">Checking email verification…</p>}
+              {priority.isError && <ErrorPanel error={priority.error} retry={priority.refetch} />}
+              {priority.data === true && (
+                <p>Your KLE Tech email is verified. Your Others booking requests receive higher priority.</p>
+              )}
+              {priority.data === false && (
+                <>
+                  <p>Verify your KLE Tech email to receive higher priority for Others bookings.</p>
+                  <form onSubmit={(event) => {
+                    event.preventDefault();
+                    verification.mutate();
+                  }}>
+                    <LoadingButton pending={verification.isPending}>
+                      Send verification email
+                    </LoadingButton>
+                  </form>
+                  {verification.isSuccess && (
+                    <p role="status">Check your inbox for a link that expires in 15 minutes.</p>
+                  )}
+                  {verification.isError && <ErrorPanel error={verification.error} />}
+                </>
+              )}
+            </section>
+          )}
           <Notice>
             Profile editing and password changes are not available in the
             current API. Contact your campus administrator for account changes.

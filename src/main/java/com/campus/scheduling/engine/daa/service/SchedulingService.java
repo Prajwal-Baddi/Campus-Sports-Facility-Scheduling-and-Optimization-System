@@ -167,7 +167,7 @@ public class SchedulingService {
             SchedulingRequest request = requests.get(idx);
             groups.computeIfAbsent(new GroupKey(request.facilityId(), request.date()), key -> new ArrayList<>())
                     .add(new BatchAllocationOptimizer.Item(idx, intervals.get(idx),
-                            priorityPolicy.weightOf(request.category())));
+                            priorityPolicy.weightOf(request)));
         }
         Set<Integer> allocated = new TreeSet<>();
         for (List<BatchAllocationOptimizer.Item> group : groups.values()) {
@@ -196,7 +196,7 @@ public class SchedulingService {
             int weight = weightOrZero(request);
             if (allocated.contains(i)) {
                 outcomes.add(new BatchItemOutcome(i, true, weight,
-                        priorityPolicy.policyReference(request.category(), false), List.of()));
+                        priorityPolicy.policyReference(request, false), List.of()));
                 allocatedCount++;
                 allocatedWeight += weight;
             } else {
@@ -217,7 +217,7 @@ public class SchedulingService {
     }
 
     private int weightOrZero(SchedulingRequest request) {
-        return request != null && request.category() != null ? priorityPolicy.weightOf(request.category()) : 0;
+        return request != null && request.category() != null ? priorityPolicy.weightOf(request) : 0;
     }
 
     private static List<RejectionReason> invalidReasons(RequestAnalysis analysis) {

@@ -56,8 +56,13 @@ export const client = axios.create({
   timeout: 20000,
   headers: { "Content-Type": "application/json" },
 });
+const publicAuthPaths = new Set([
+  "/auth/login",
+  "/auth/register",
+  "/auth/verify-email",
+]);
 client.interceptors.request.use((config) => {
-  if (!config.url?.startsWith("/auth/")) {
+  if (!publicAuthPaths.has(config.url ?? "")) {
     const session = sessionStore.read();
     if (session) config.headers.Authorization = `Bearer ${session.token}`;
   }
@@ -68,7 +73,7 @@ client.interceptors.response.use(
   (error) => {
     const status = error.response?.status || 0;
     const payload = error.response?.data?.error;
-    if (status === 401 && !error.config?.url?.startsWith("/auth/")) {
+    if (status === 401 && !publicAuthPaths.has(error.config?.url ?? "")) {
       sessionStore.clear();
       window.dispatchEvent(new Event(AUTH_EXPIRED));
     }

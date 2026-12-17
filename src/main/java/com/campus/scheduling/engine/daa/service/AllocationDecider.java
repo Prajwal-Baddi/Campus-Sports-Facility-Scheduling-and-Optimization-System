@@ -39,7 +39,7 @@ public class AllocationDecider {
      * @param inspection state of the requested slot (ideally taken under the facility lock)
      */
     public AllocationDecision decide(SchedulingRequest request, Facility facility, SlotInspection inspection) {
-        int weight = priorityPolicy.weightOf(request.category());
+        int weight = priorityPolicy.weightOf(request);
         List<RejectionReason> hard = new ArrayList<>();
 
         if (!priorityPolicy.isCategoryAllowed(request.requesterRole(), request.category())) {
@@ -68,7 +68,7 @@ public class AllocationDecider {
 
         if (!inspection.hasConflicts()) {
             return AllocationDecision.allocate(weight,
-                    priorityPolicy.policyReference(request.category(), false));
+                    priorityPolicy.policyReference(request, false));
         }
 
         if (!request.overrideRequested()) {
@@ -88,6 +88,6 @@ public class AllocationDecider {
 
         List<Long> displacedIds = candidates.stream().map(DisplacementCandidate::bookingId).toList();
         return AllocationDecision.allocateWithOverride(weight,
-                priorityPolicy.policyReference(request.category(), true), displacedIds);
+                priorityPolicy.policyReference(request, true), displacedIds);
     }
 }

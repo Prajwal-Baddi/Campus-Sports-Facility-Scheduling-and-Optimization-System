@@ -71,6 +71,7 @@ async function mockBackend(
     offline?: boolean;
     unauthorized?: boolean;
     role?: Role;
+    currentRole?: Role;
   } = {},
 ) {
   let booking = makeBooking();
@@ -121,6 +122,9 @@ async function mockBackend(
       );
     if (path === "/auth/register") return ok(session().user, 201);
     if (path === "/auth/login") return ok(session(options.role));
+    if (path === "/auth/me" && options.currentRole) {
+      return ok(session(options.currentRole).user);
+    }
     if (path === "/facilities/availability")
       return ok(
         paged([
@@ -286,6 +290,18 @@ async function reviewBooking(page: Page, admin = false) {
     page.getByRole("heading", { name: "Review & book", exact: true }),
   ).toBeVisible();
 }
+
+test("profile refreshes a cached student role after the backend classifies the account as Others", async ({
+  page,
+}) => {
+  await signedIn(page, "STUDENT");
+  const calls = await mockBackend(page, { currentRole: "OTHERS" });
+  await page.goto("/profile");
+  await expect(page.locator("dl").getByText("Others", { exact: true })).toBeVisible();
+  expect(calls.find((call) => call.path === "/auth/me")?.auth).toBe(
+    "Bearer test-only-token",
+  );
+});
 
 test("public registration then login stores the returned session and protects administrative routes", async ({
   page,

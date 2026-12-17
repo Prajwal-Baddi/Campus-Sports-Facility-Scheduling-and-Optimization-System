@@ -5,6 +5,7 @@ package com.campus.scheduling.common.enums;
  */
 public enum Role {
     STUDENT,
+    OTHERS,
     FACULTY_STAFF,
     INSTITUTIONAL_ADMIN,
     SYSTEM_ADMIN;

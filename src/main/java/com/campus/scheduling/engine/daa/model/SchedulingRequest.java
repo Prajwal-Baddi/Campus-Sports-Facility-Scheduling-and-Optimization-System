@@ -21,6 +21,7 @@ import com.campus.scheduling.common.enums.Role;
  * @param overrideRequested whether the requester asks to displace lower-priority bookings
  * @param overrideReason    written justification, required when an override is requested
  * @param excludedBookingId the booking being rescheduled (ignored in conflict checks), or {@code null}
+ * @param verifiedInstitutionalEmail whether the server verified the requester's KLE Tech affiliation
  */
 public record SchedulingRequest(
         Long requesterId,
@@ -34,5 +35,19 @@ public record SchedulingRequest(
         String purpose,
         boolean overrideRequested,
         String overrideReason,
-        Long excludedBookingId) {
+        Long excludedBookingId,
+        boolean verifiedInstitutionalEmail) {
+
+    public SchedulingRequest(Long requesterId, Role requesterRole, Long facilityId, LocalDate date,
+                             LocalTime startTime, LocalTime endTime, Integer participantCount,
+                             BookingCategory category, String purpose, boolean overrideRequested,
+                             String overrideReason, Long excludedBookingId) {
+        this(requesterId, requesterRole, facilityId, date, startTime, endTime, participantCount,
+                category, purpose, overrideRequested, overrideReason, excludedBookingId, false);
+    }
+
+    public SchedulingRequest withVerifiedInstitutionalEmail(boolean verified) {
+        return new SchedulingRequest(requesterId, requesterRole, facilityId, date, startTime, endTime,
+                participantCount, category, purpose, overrideRequested, overrideReason, excludedBookingId, verified);
+    }
 }

@@ -146,7 +146,7 @@ export default function AuthPage({ register = false }: { register?: boolean }) {
                 autoComplete="email"
                 required
                 maxLength={255}
-                placeholder="you@university.edu"
+                placeholder="you@kletech.ac.in"
               />
             </label>
             <label>

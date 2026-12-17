@@ -6,6 +6,18 @@ spring:
   profiles:
     default: dev
 
+  mail:
+    host: ${MAIL_HOST:localhost}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    properties:
+      mail.smtp.auth: true
+      mail.smtp.starttls.enable: true
+      mail.smtp.connectiontimeout: 5000
+      mail.smtp.timeout: 5000
+      mail.smtp.writetimeout: 5000
+
   datasource:
     url: ${DB_URL}
     username: ${DB_USERNAME}
@@ -72,6 +84,10 @@ springdoc:
     path: /swagger-ui.html
 
 app:
+  email:
+    from: ${MAIL_FROM:${MAIL_USERNAME:}}
+    verification-url: ${EMAIL_VERIFICATION_URL:http://localhost:3000/verify-email}
+
   jwt:
     # HS256 requires a secret of at least 32 bytes (256 bits).
     secret: ${JWT_SECRET}

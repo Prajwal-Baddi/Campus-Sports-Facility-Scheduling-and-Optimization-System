@@ -122,7 +122,8 @@ public class BookingWorkflowService {
 
         SlotInspection inspection = consistencyChecker.inspect(
                 facility, request.date(), interval.start(), interval.end(), null);
-        AllocationDecision decision = allocationDecider.decide(request, facility, inspection);
+        AllocationDecision decision = allocationDecider.decide(
+                request.withVerifiedInstitutionalEmail(user.hasVerifiedInstitutionalEmail()), facility, inspection);
         if (!decision.isAllocated()) {
             return new CreateAttempt(null, decision);
         }

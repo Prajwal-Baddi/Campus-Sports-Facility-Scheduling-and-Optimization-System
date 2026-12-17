@@ -15,6 +15,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class AuthSecurityIntegrationTest extends AbstractIntegrationTest {
 
@@ -47,10 +49,10 @@ class AuthSecurityIntegrationTest extends AbstractIntegrationTest {
     // ------------------------------------------------------------------ registration
 
     @Test
-    void registrationCreatesAStudentAndNeverReturnsCredentials() throws Exception {
-        String email = uniqueEmail();
+    void campusRegistrationCreatesAStudentAndNeverReturnsCredentials() throws Exception {
+        String email = "auth-" + UUID.randomUUID() + "@kletech.ac.in";
 
-        postJson("/api/v1/auth/register", null, registration(email, PASSWORD, null))
+        postJson("/api/v1/auth/register", null, registration(email.toUpperCase(java.util.Locale.ROOT), PASSWORD, null))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.data.role").value("STUDENT"))
@@ -69,13 +71,36 @@ class AuthSecurityIntegrationTest extends AbstractIntegrationTest {
 
         postJson("/api/v1/auth/register", null, registration(email, PASSWORD, "STUDENT"))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.data.role").value("STUDENT"));
+                .andExpect(jsonPath("$.data.role").value("OTHERS"));
 
         postJson("/api/v1/auth/register", null, registration(uniqueEmail(), PASSWORD, "SYSTEM_ADMIN"))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.error.code").value("ACCESS_DENIED"));
         postJson("/api/v1/auth/register", null, registration(uniqueEmail(), PASSWORD, "INSTITUTIONAL_ADMIN"))
                 .andExpect(status().isForbidden());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"gmail.com", "kleetch.ac.in", "kletech.ac.in.example.org"})
+    void nonCampusSignupGetsOnlyOthersBookingPermissions(String domain) throws Exception {
+        String email = "auth-" + UUID.randomUUID() + "@" + domain;
+        postJson("/api/v1/auth/register", null, registration(email, PASSWORD, null))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.role").value("OTHERS"));
+
+        var login = postJson("/api/v1/auth/login", null, Map.of("email", email, "password", PASSWORD))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.user.role").value("OTHERS"));
+        String token = read(login).at("/data/token").asText();
+        getJson("/api/v1/auth/me", null).andExpect(status().isUnauthorized());
+        getJson("/api/v1/auth/me", token)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.role").value("OTHERS"));
+        var court = newFacility(SportType.BADMINTON, 10);
+        postJson("/api/v1/bookings", token, bookingBody(court, day(3), "10:00", "11:00", 4,
+                BookingCategory.STUDENT)).andExpect(status().isForbidden());
+        postJson("/api/v1/bookings", token, bookingBody(court, day(3), "10:00", "11:00", 4,
+                BookingCategory.OTHERS)).andExpect(status().isCreated());
     }
 
     @Test
@@ -108,17 +133,17 @@ class AuthSecurityIntegrationTest extends AbstractIntegrationTest {
         patchJson(endpoint, systemToken, Map.of("email", student.getEmail(),
                 "approved", false, "reason", "Staff access ended"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.assignedRole").value("STUDENT"));
-        assertThat(userDataService.getById(student.getId()).getRole()).isEqualTo(Role.STUDENT);
+                .andExpect(jsonPath("$.data.assignedRole").value("OTHERS"));
+        assertThat(userDataService.getById(student.getId()).getRole()).isEqualTo(Role.OTHERS);
         getJson(audit, systemToken).andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.totalElements").value(2));
     }
 
     @Test
-    void pendingFacultyUsesStudentPermissionsUntilApproved() throws Exception {
+    void pendingFacultyUsesEmailBasedPermissionsUntilApproved() throws Exception {
         User faculty = newUser(Role.FACULTY_STAFF);
         jdbcTemplate.update("UPDATE users SET faculty_approved = false WHERE id = ?", faculty.getId());
-        assertThat(userDataService.getById(faculty.getId()).getRole()).isEqualTo(Role.STUDENT);
+        assertThat(userDataService.getById(faculty.getId()).getRole()).isEqualTo(Role.OTHERS);
 
         var court = newFacility(SportType.BADMINTON, 10);
         var body = bookingBody(court, day(3), "10:00", "11:00", 4,

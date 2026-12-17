@@ -29,6 +29,7 @@ const Book = lazy(() => import("./pages/Book"));
 const Bookings = lazy(() => import("./pages/Bookings"));
 const Calendar = lazy(() => import("./pages/Calendar"));
 const Profile = lazy(() => import("./pages/Profile"));
+const VerifyEmail = lazy(() => import("./pages/VerifyEmail"));
 const FacultyAccess = lazy(() => import("./pages/FacultyAccess"));
 const AdminFacilities = lazy(() => import("./pages/AdminFacilities"));
 const Maintenance = lazy(() => import("./pages/Maintenance"));
@@ -111,6 +112,7 @@ function App() {
                   <Routes>
                     <Route path="/login" element={<AuthPage />} />
                     <Route path="/register" element={<AuthPage register />} />
+                    <Route path="/verify-email" element={<VerifyEmail />} />
                     <Route element={<Protected />}>
                       <Route element={<Layout />}>
                         <Route index element={<Dashboard />} />

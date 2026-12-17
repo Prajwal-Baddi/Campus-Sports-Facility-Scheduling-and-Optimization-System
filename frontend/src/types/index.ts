@@ -1,5 +1,5 @@
 export type Role =
-  "STUDENT" | "FACULTY_STAFF" | "INSTITUTIONAL_ADMIN" | "SYSTEM_ADMIN";
+  "STUDENT" | "OTHERS" | "FACULTY_STAFF" | "INSTITUTIONAL_ADMIN" | "SYSTEM_ADMIN";
 export type Sport =
   "FOOTBALL" | "CRICKET" | "BADMINTON" | "BASKETBALL" | "TABLE_TENNIS";
 export type Category =

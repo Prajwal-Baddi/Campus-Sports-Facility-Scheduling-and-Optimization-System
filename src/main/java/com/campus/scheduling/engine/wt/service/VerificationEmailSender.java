@@ -40,7 +40,7 @@ public class VerificationEmailSender {
                 StandardCharsets.UTF_8);
 
         String verificationLink =
-                verificationBaseUrl + "?token=" + encodedToken;
+                verificationBaseUrl + "#token=" + encodedToken;
 
         SimpleMailMessage message = new SimpleMailMessage();
 

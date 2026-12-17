@@ -130,6 +130,9 @@ public record SchedulingProperties(
                             "app.scheduling.priority.category-weights needs a non-negative weight for " + category);
                 }
             }
+            if (copy.get(BookingCategory.OTHERS) == Integer.MAX_VALUE) {
+                throw new IllegalArgumentException("OTHERS priority weight must leave room for the institutional bonus");
+            }
             categoryWeights = Collections.unmodifiableMap(copy);
         }
 

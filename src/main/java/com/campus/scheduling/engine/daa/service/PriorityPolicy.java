@@ -34,6 +34,7 @@ public class PriorityPolicy {
     /** Which booking categories each role may book. Institutional events require an admin role. */
     private static final Map<Role, Set<BookingCategory>> PERMITTED_CATEGORIES = Map.of(
             Role.STUDENT, Set.of(BookingCategory.STUDENT, BookingCategory.OTHERS),
+            Role.OTHERS, Set.of(BookingCategory.OTHERS),
             Role.FACULTY_STAFF,
             Set.of(BookingCategory.FACULTY_STAFF, BookingCategory.STUDENT, BookingCategory.OTHERS),
             Role.INSTITUTIONAL_ADMIN, Set.of(BookingCategory.values()),
@@ -50,6 +51,15 @@ public class PriorityPolicy {
     /** @return the configured priority weight of a category */
     public int weightOf(BookingCategory category) {
         return properties.priority().weightOf(category);
+    }
+
+    public int weightOf(SchedulingRequest request) {
+        int categoryWeight = weightOf(request.category());
+        return hasInstitutionalEmailBonus(request) ? categoryWeight + 1 : categoryWeight;
+    }
+
+    private static boolean hasInstitutionalEmailBonus(SchedulingRequest request) {
+        return request.category() == BookingCategory.OTHERS && request.verifiedInstitutionalEmail();
     }
 
     public boolean isCategoryAllowed(Role role, BookingCategory category) {
@@ -76,6 +86,11 @@ public class PriorityPolicy {
         return (overrideApplied ? "PRIORITY_OVERRIDE:" : "CATEGORY_WEIGHTS:") + category.name();
     }
 
+    public String policyReference(SchedulingRequest request, boolean overrideApplied) {
+        String reference = policyReference(request.category(), overrideApplied);
+        return hasInstitutionalEmailBonus(request) ? reference + ":KLETECH_EMAIL" : reference;
+    }
+
     /**
      * Checks every override rule against the conflicting bookings.
      *
@@ -100,7 +115,7 @@ public class PriorityPolicy {
                             + policy.minReasonLength() + " characters."));
         }
 
-        int requestWeight = weightOf(request.category());
+        int requestWeight = weightOf(request);
         if (conflicts.stream().anyMatch(conflict -> conflict.priorityWeight() >= requestWeight)) {
             reasons.add(RejectionReason.of(RejectionCode.OVERRIDE_PRIORITY_NOT_HIGHER));
         }

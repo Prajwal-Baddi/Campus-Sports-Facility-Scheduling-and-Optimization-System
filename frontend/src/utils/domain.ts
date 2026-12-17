@@ -30,11 +30,13 @@ export const isAdmin = (role?: Role) =>
 export const canRequestOverride = (role?: Role, category?: Category) =>
   isAdmin(role) || (role === "FACULTY_STAFF" && category === "FACULTY_STAFF");
 export const categories = (role: Role): Category[] =>
-  role === "STUDENT"
-    ? ["STUDENT", "OTHERS"]
+  isAdmin(role)
+    ? ["INSTITUTIONAL_EVENT", "FACULTY_STAFF", "STUDENT", "OTHERS"]
     : role === "FACULTY_STAFF"
       ? ["FACULTY_STAFF", "STUDENT", "OTHERS"]
-      : ["INSTITUTIONAL_EVENT", "FACULTY_STAFF", "STUDENT", "OTHERS"];
+      : role === "STUDENT"
+        ? ["STUDENT", "OTHERS"]
+        : ["OTHERS"];
 export function campusNow() {
   const parts = new Intl.DateTimeFormat("en-CA", {
     timeZone: zone,

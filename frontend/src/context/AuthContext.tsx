@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { AUTH_EXPIRED, sessionStore } from "../api/client";
+import { authApi } from "../api/authApi";
 import type { Session } from "../types";
 interface Auth {
   session: Session | null;
@@ -33,6 +34,31 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       clearTimeout(timer);
     };
   }, [session, cache]);
+  const token = session?.token;
+  useEffect(() => {
+    if (!token) return;
+    let active = true;
+    const refreshRole = async () => {
+      try {
+        const user = await authApi.currentUser();
+        const stored = sessionStore.read();
+        if (active && stored?.token === token && stored.user.role !== user.role) {
+          const next = { ...stored, user };
+          sessionStore.save(next);
+          setSession(next);
+          void cache.invalidateQueries();
+        }
+      } catch {
+        // Keep the current display when the account endpoint is temporarily unavailable.
+      }
+    };
+    void refreshRole();
+    window.addEventListener("focus", refreshRole);
+    return () => {
+      active = false;
+      window.removeEventListener("focus", refreshRole);
+    };
+  }, [token, cache]);
   return (
     <AuthContext.Provider
       value={{

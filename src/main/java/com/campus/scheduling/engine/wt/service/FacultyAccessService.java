@@ -39,12 +39,12 @@ public class FacultyAccessService {
                 .orElseThrow(() -> new ResourceNotFoundException("No account matches that email."));
         Role previousRole = user.getAssignedRole();
         if (previousRole.isAdmin() || (approved && !user.isActive())) {
-            throw new OperationNotPermittedException("Faculty access applies to active student and faculty accounts.");
+            throw new OperationNotPermittedException("Faculty access changes are unavailable for this account.");
         }
-        Role nextRole = approved ? Role.FACULTY_STAFF : Role.STUDENT;
         boolean previouslyApproved = user.isFacultyApproved();
+        user.setFacultyAccess(approved);
+        Role nextRole = user.getAssignedRole();
         if (previousRole != nextRole || previouslyApproved != approved) {
-            user.setFacultyAccess(approved);
             audit.record(actorId, AuditAction.FACULTY_ACCESS_CHANGED, AuditLog.ENTITY_USER,
                     user.getId(), reason.strip(), audit.toMetadata(Map.of(
                             "previousRole", previousRole.name(),

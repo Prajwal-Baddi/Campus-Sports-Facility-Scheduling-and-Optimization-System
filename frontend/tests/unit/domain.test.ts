@@ -60,6 +60,7 @@ describe("booking boundary behavior", () => {
   });
   it("limits student categories and gives administrators institutional access", () => {
     expect(categories("STUDENT")).not.toContain("INSTITUTIONAL_EVENT");
+    expect(categories("OTHERS")).toEqual(["OTHERS"]);
     expect(categories("SYSTEM_ADMIN")).toContain("INSTITUTIONAL_EVENT");
   });
   it("uses the campus date rather than the UTC date around midnight", () => {

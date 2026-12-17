@@ -28,8 +28,8 @@ import com.campus.scheduling.engine.wt.security.VerificationTokenService;
 @Service
 public class EmailVerificationService {
 
-    private static final Duration TOKEN_VALIDITY =
-            Duration.ofMinutes(15);
+    private static final Duration TOKEN_VALIDITY = Duration.ofMinutes(15);
+    private static final Duration RESEND_INTERVAL = Duration.ofMinutes(1);
 
     private final UserRepository userRepository;
     private final EmailVerificationTokenRepository tokenRepository;
@@ -94,11 +94,18 @@ public class EmailVerificationService {
                         "This email address is already verified.");
             }
 
+            if (!user.hasInstitutionalEmail()) {
+                throw new InvalidRequestException("A KLE Tech email address is required for booking priority.");
+            }
+
+            Instant expiresAt = Instant.now(clock).plus(TOKEN_VALIDITY);
+            if (tokenRepository.existsByUserIdAndEmailAndExpiresAtAfter(
+                    userId, user.getEmail(), expiresAt.minus(RESEND_INTERVAL))) {
+                throw new InvalidRequestException("Please wait one minute before requesting another verification email.");
+            }
+
             String rawToken = tokenService.generateToken();
             String tokenHash = tokenService.hashToken(rawToken);
-
-            Instant expiresAt =
-                    Instant.now(clock).plus(TOKEN_VALIDITY);
 
             EmailVerificationToken verificationToken =
                     new EmailVerificationToken(

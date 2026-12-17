@@ -153,7 +153,7 @@ public class User extends AuditableEntity {
 
     /** The effective role used to authorize requests. */
     public Role getRole() {
-        return role == Role.FACULTY_STAFF && !facultyApproved ? Role.STUDENT : role;
+        return role == Role.FACULTY_STAFF && !facultyApproved ? roleForEmail(email) : role;
     }
 
     public Role getAssignedRole() {
@@ -165,7 +165,11 @@ public class User extends AuditableEntity {
     }
 
     public void setFacultyAccess(boolean approved) {
-        role = approved ? Role.FACULTY_STAFF : Role.STUDENT;
+        if (approved) {
+            role = Role.FACULTY_STAFF;
+        } else if (role == Role.FACULTY_STAFF) {
+            role = roleForEmail(email);
+        }
         facultyApproved = approved;
     }
 
@@ -177,9 +181,23 @@ public class User extends AuditableEntity {
         this.active = active;
     }
 
-    /**
-     * Whether the registered email address has been verified.
-     */
+    public static Role roleForEmail(String email) {
+        return hasInstitutionalEmail(normalizeEmail(email)) ? Role.STUDENT : Role.OTHERS;
+    }
+
+    public boolean hasInstitutionalEmail() {
+        return hasInstitutionalEmail(email);
+    }
+
+    private static boolean hasInstitutionalEmail(String normalizedEmail) {
+        return normalizedEmail != null && normalizedEmail.endsWith("@kletech.ac.in");
+    }
+
+    public boolean hasVerifiedInstitutionalEmail() {
+        return emailVerified && hasInstitutionalEmail();
+    }
+
+    /** Whether the registered email address has been verified. */
     public boolean isEmailVerified() {
         return emailVerified;
     }

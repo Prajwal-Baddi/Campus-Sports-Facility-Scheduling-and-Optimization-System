@@ -67,19 +67,28 @@ export default function Book() {
   const [params] = useSearchParams();
   const { session } = useAuth();
   const user = session!.user;
+  const allowedCategories = categories(user.role);
   const [step, setStep] = useState(0);
   const [sport, setSport] = useState("");
-  const [input, setInput] = useState<BookingInput>(() => ({
+  const [draft, setInput] = useState<BookingInput>(() => ({
     facilityId: Number(params.get("facilityId")) || 0,
     date: inputDate(params.get("date")),
     startTime: params.get("startTime") || "",
     endTime: params.get("endTime") || "",
     participantCount: 1,
-    category: categories(user.role)[0],
+    category: allowedCategories[0],
     purpose: "",
     overrideRequested: false,
     overrideReason: "",
   }));
+  const input = allowedCategories.includes(draft.category)
+    ? draft
+    : {
+        ...draft,
+        category: allowedCategories[0],
+        overrideRequested: false,
+        overrideReason: "",
+      };
   const [validation, setValidation] = useState("");
   const [confirmed, setConfirmed] = useState<BookingResult | null>(null);
   const [overrideDialog, setOverrideDialog] = useState(false);

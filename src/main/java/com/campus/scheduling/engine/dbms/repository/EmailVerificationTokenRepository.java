@@ -1,6 +1,7 @@
 
 package com.campus.scheduling.engine.dbms.repository;
 
+import java.time.Instant;
 import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -14,6 +15,8 @@ import jakarta.persistence.LockModeType;
 
 public interface EmailVerificationTokenRepository
         extends JpaRepository<EmailVerificationToken, Long> {
+
+    boolean existsByUserIdAndEmailAndExpiresAtAfter(Long userId, String email, Instant expiresAt);
 
     /**
      * Initial lookup to identify the token's associated user.

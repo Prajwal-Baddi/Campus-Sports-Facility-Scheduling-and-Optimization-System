@@ -22,6 +22,7 @@ public enum ErrorCode {
     DATA_INTEGRITY_VIOLATION(HttpStatus.CONFLICT,
             "The operation conflicts with existing data and could not be completed."),
     BUSINESS_RULE_VIOLATION(HttpStatus.UNPROCESSABLE_ENTITY, "The request violates a scheduling rule."),
+    MAIL_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "Verification email is temporarily unavailable."),
     RESOURCE_BUSY(HttpStatus.SERVICE_UNAVAILABLE,
             "The resource is temporarily busy. Please try again shortly."),
     INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "An unexpected error occurred.");

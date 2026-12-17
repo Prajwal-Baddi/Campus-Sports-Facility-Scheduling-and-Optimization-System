@@ -15,6 +15,7 @@ import jakarta.validation.constraints.Positive;
 /**
  * A request to be planned. {@code requesterRole} is optional: it is the role on whose behalf the
  * request is evaluated (for category eligibility) and defaults to the caller's own role.
+ * With a requester ID, the stored account supplies both role and email eligibility.
  */
 @StartBeforeEnd(start = "startTime", end = "endTime", message = "The end time must be after the start time.")
 public record OptimizeItem(
@@ -24,5 +25,6 @@ public record OptimizeItem(
         @NotNull LocalTime endTime,
         @NotNull @Min(1) @Max(10000) Integer participantCount,
         @NotNull BookingCategory category,
-        Role requesterRole) {
+        Role requesterRole,
+        @Positive Long requesterId) {
 }

@@ -8,7 +8,8 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
 /**
- * Public registration creates student accounts. The optional role accepts STUDENT for older clients.
+ * Public registration derives the role from the email domain. The optional role field accepts
+ * STUDENT or OTHERS for client compatibility without affecting the assigned role.
  */
 public record RegisterRequest(
         @NotBlank @Size(max = 100) String name,
