@@ -292,6 +292,7 @@ test("public registration then login stores the returned session and protects ad
 }) => {
   const calls = await mockBackend(page);
   await page.goto("/register");
+  await expect(page.getByLabel("University role")).toHaveCount(0);
   await page.getByLabel("Full name").fill("Aarav Sharma");
   await page.getByLabel("Email address").fill("test@example.com");
   await page.getByLabel("Password", { exact: true }).fill("CampusPlay2026!");
@@ -313,10 +314,50 @@ test("public registration then login stores the returned session and protects ad
     page.getByRole("heading", { name: "This page needs administrator access" }),
   ).toBeVisible();
   expect(calls.filter((c) => c.path === "/admin/performance")).toHaveLength(0);
-  expect(calls.find((c) => c.path === "/auth/register")?.body).toMatchObject({
-    role: "STUDENT",
-  });
+  expect(calls.find((c) => c.path === "/auth/register")?.body).not.toHaveProperty("role");
 });
+test("system administrator can review and approve pending faculty access", async ({ page }) => {
+  await signedIn(page, "SYSTEM_ADMIN");
+  await mockBackend(page);
+  const account = {
+    id: 18,
+    name: "Campus Staff",
+    email: "staff@example.com",
+    assignedRole: "FACULTY_STAFF",
+    approved: false,
+  };
+  const decisions: unknown[] = [];
+  await page.route("**/api/v1/admin/faculty-access*", async (route) => {
+    if (route.request().method() === "PATCH") {
+      decisions.push(route.request().postDataJSON());
+      account.approved = true;
+      return route.fulfill({ json: { success: true, data: account } });
+    }
+    return route.fulfill({
+      json: {
+        success: true,
+        data: { content: [account], totalElements: 1, totalPages: 1 },
+      },
+    });
+  });
+
+  await page.goto("/admin/faculty-access");
+  await expect(page.getByText("Pending review")).toBeVisible();
+  await page.getByRole("button", { name: "Review staff@example.com" }).click();
+  await expect(page.getByLabel("Account email")).toHaveValue("staff@example.com");
+  await page.getByLabel("Decision").selectOption("approve");
+  await page.getByLabel("Review reason").fill("Confirmed on staff roster");
+  await page.getByRole("button", { name: "Save decision" }).click();
+
+  await expect(page.getByText("Faculty access approved for staff@example.com.", { exact: true })).toBeVisible();
+  await expect(page.getByRole("cell", { name: "Approved", exact: true })).toBeVisible();
+  expect(decisions).toEqual([{
+    email: "staff@example.com",
+    approved: true,
+    reason: "Confirmed on staff roster",
+  }]);
+});
+
 test("booking waits for one authenticated create response and displays its real reference", async ({
   page,
 }) => {

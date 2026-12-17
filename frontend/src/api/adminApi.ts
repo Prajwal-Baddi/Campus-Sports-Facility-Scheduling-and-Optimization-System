@@ -3,6 +3,7 @@ import type {
   Audit,
   Facility,
   FacilityInput,
+  FacultyAccess,
   Maintenance,
   MaintenanceInput,
   Page,
@@ -10,6 +11,10 @@ import type {
   Performance,
 } from "../types";
 export const adminApi = {
+  facultyAccess: (page: number) =>
+    get<Page<FacultyAccess>>("/admin/faculty-access", { page, size: 15 }),
+  decideFacultyAccess: (body: { email: string; approved: boolean; reason: string }) =>
+    patch<FacultyAccess>("/admin/faculty-access", body),
   createFacility: (body: FacilityInput) =>
     post<Facility>("/admin/facilities", body),
   updateFacility: (

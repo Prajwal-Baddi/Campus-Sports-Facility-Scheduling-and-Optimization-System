@@ -64,6 +64,9 @@ public class User extends AuditableEntity {
     @Column(name = "role", nullable = false, length = 30)
     private Role role;
 
+    @Column(name = "faculty_approved", nullable = false)
+    private boolean facultyApproved;
+
     @Column(name = "active", nullable = false)
     private boolean active = true;
 
@@ -85,6 +88,7 @@ public class User extends AuditableEntity {
         this.email = normalizeEmail(email);
         this.passwordHash = passwordHash;
         this.role = role;
+        this.facultyApproved = role == Role.FACULTY_STAFF;
         this.active = true;
         this.emailVerified = false;
     }
@@ -133,6 +137,7 @@ public class User extends AuditableEntity {
 
         if (!java.util.Objects.equals(this.email, normalizedEmail)) {
             this.emailVerified = false;
+            this.facultyApproved = false;
         }
 
         this.email = normalizedEmail;
@@ -146,12 +151,22 @@ public class User extends AuditableEntity {
         this.passwordHash = passwordHash;
     }
 
+    /** The effective role used to authorize requests. */
     public Role getRole() {
+        return role == Role.FACULTY_STAFF && !facultyApproved ? Role.STUDENT : role;
+    }
+
+    public Role getAssignedRole() {
         return role;
     }
 
-    public void setRole(Role role) {
-        this.role = role;
+    public boolean isFacultyApproved() {
+        return facultyApproved;
+    }
+
+    public void setFacultyAccess(boolean approved) {
+        role = approved ? Role.FACULTY_STAFF : Role.STUDENT;
+        facultyApproved = approved;
     }
 
     public boolean isActive() {

@@ -29,6 +29,7 @@ const Book = lazy(() => import("./pages/Book"));
 const Bookings = lazy(() => import("./pages/Bookings"));
 const Calendar = lazy(() => import("./pages/Calendar"));
 const Profile = lazy(() => import("./pages/Profile"));
+const FacultyAccess = lazy(() => import("./pages/FacultyAccess"));
 const AdminFacilities = lazy(() => import("./pages/AdminFacilities"));
 const Maintenance = lazy(() => import("./pages/Maintenance"));
 const Reports = lazy(() => import("./pages/Reports"));
@@ -139,6 +140,7 @@ function App() {
                         <Route element={<Protected system />}>
                           <Route path="admin/reports" element={<Reports />} />
                           <Route path="admin/audit" element={<AuditLogs />} />
+                          <Route path="admin/faculty-access" element={<FacultyAccess />} />
                         </Route>
                         <Route
                           path="*"

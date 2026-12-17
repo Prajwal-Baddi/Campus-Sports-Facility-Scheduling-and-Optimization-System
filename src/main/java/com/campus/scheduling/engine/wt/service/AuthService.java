@@ -55,23 +55,22 @@ public class AuthService {
     }
 
     /**
-     * Registers a new account with a self-registrable role.
+     * Registers a new student account.
      *
-     * @throws OperationNotPermittedException                                      administrative role requested (403)
+     * @throws OperationNotPermittedException                                      privileged role requested (403)
      * @throws com.campus.scheduling.common.exception.DuplicateResourceException email already registered (409)
      */
     public UserResponse register(RegisterRequest request) {
-        Role role = request.role() == null ? Role.STUDENT : request.role();
-        if (!role.isSelfRegistrable()) {
+        if (request.role() != null && request.role() != Role.STUDENT) {
             throw new OperationNotPermittedException("This role cannot be requested through registration.");
         }
         // Hash outside the transaction: it is deliberately slow and must not be repeated on retry.
         String passwordHash = passwordEncoder.encode(request.password());
 
         return executor.execute("auth.register", () -> {
-            User user = userDataService.create(request.name(), request.email(), passwordHash, role);
+            User user = userDataService.create(request.name(), request.email(), passwordHash, Role.STUDENT);
             auditService.record(user.getId(), AuditAction.USER_REGISTERED, AuditLog.ENTITY_USER,
-                    user.getId(), null, auditService.toMetadata(Map.of("role", role.name())));
+                    user.getId(), null, auditService.toMetadata(Map.of("role", Role.STUDENT.name())));
             return UserResponse.from(user);
         });
     }

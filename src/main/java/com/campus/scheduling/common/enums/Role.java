@@ -22,12 +22,4 @@ public enum Role {
     public boolean isAdmin() {
         return this == INSTITUTIONAL_ADMIN || this == SYSTEM_ADMIN;
     }
-
-    /**
-     * Only these roles may be requested through public registration.
-     * Administrative roles can never be self-assigned.
-     */
-    public boolean isSelfRegistrable() {
-        return this == STUDENT || this == FACULTY_STAFF;
-    }
 }

@@ -6,6 +6,14 @@ export type Category =
   "STUDENT" | "FACULTY_STAFF" | "INSTITUTIONAL_EVENT" | "OTHERS";
 export type BookingStatus =
   "CONFIRMED" | "CANCELLED" | "DISPLACED" | "COMPLETED" | "NO_SHOW";
+export interface FacultyAccess {
+  id: number;
+  name: string;
+  email: string;
+  assignedRole: Role;
+  approved: boolean;
+}
+
 export interface User {
   id: number;
   name: string;

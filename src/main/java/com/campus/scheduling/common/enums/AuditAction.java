@@ -6,6 +6,7 @@ package com.campus.scheduling.common.enums;
  */
 public enum AuditAction {
     USER_REGISTERED,
+    FACULTY_ACCESS_CHANGED,
     FACILITY_CREATED,
     FACILITY_UPDATED,
     MAINTENANCE_SCHEDULED,

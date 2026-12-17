@@ -5,7 +5,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.campus.scheduling.common.enums.BookingCategory;
 import com.campus.scheduling.common.enums.Role;
+import com.campus.scheduling.common.enums.SportType;
 import com.campus.scheduling.engine.dbms.entity.User;
 import com.campus.scheduling.support.AbstractIntegrationTest;
 import java.util.LinkedHashMap;
@@ -58,16 +60,77 @@ class AuthSecurityIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void facultyStaffMayBeRequestedButAdministrativeRolesMayNot() throws Exception {
-        postJson("/api/v1/auth/register", null, registration(uniqueEmail(), PASSWORD, "FACULTY_STAFF"))
+    void publicRegistrationCannotGrantAnyPrivilegedRole() throws Exception {
+        String email = uniqueEmail();
+        postJson("/api/v1/auth/register", null, registration(email, PASSWORD, "FACULTY_STAFF"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error.code").value("ACCESS_DENIED"));
+        assertThat(userDataService.findByEmail(email)).isEmpty();
+
+        postJson("/api/v1/auth/register", null, registration(email, PASSWORD, "STUDENT"))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.data.role").value("FACULTY_STAFF"));
+                .andExpect(jsonPath("$.data.role").value("STUDENT"));
 
         postJson("/api/v1/auth/register", null, registration(uniqueEmail(), PASSWORD, "SYSTEM_ADMIN"))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.error.code").value("ACCESS_DENIED"));
         postJson("/api/v1/auth/register", null, registration(uniqueEmail(), PASSWORD, "INSTITUTIONAL_ADMIN"))
                 .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void facultyAccessRequiresASystemAdministratorAndIsAudited() throws Exception {
+        String endpoint = "/api/v1/admin/faculty-access";
+        User student = newUser(Role.STUDENT);
+        User systemAdmin = newUser(Role.SYSTEM_ADMIN);
+        String systemToken = tokenFor(systemAdmin);
+        String institutionToken = tokenFor(newUser(Role.INSTITUTIONAL_ADMIN));
+        Map<String, Object> approval = Map.of(
+                "email", student.getEmail(), "approved", true, "reason", "Confirmed on staff roster");
+        patchJson(endpoint, tokenFor(student), approval).andExpect(status().isForbidden());
+        patchJson(endpoint, institutionToken, approval).andExpect(status().isForbidden());
+        getJson(endpoint, institutionToken).andExpect(status().isForbidden());
+        patchJson(endpoint, systemToken, Map.of("email", systemAdmin.getEmail(),
+                "approved", false, "reason", "Test admin protection")).andExpect(status().isForbidden());
+        patchJson(endpoint, systemToken, Map.of("email", student.getEmail(), "approved", true))
+                .andExpect(status().isBadRequest());
+
+        patchJson(endpoint, systemToken, approval).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.approved").value(true));
+        patchJson(endpoint, systemToken, approval).andExpect(status().isOk());
+        assertThat(userDataService.getById(student.getId()).getRole()).isEqualTo(Role.FACULTY_STAFF);
+        String audit = "/api/v1/admin/audit-logs?action=FACULTY_ACCESS_CHANGED&entityId=" + student.getId();
+        getJson(audit, systemToken).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.totalElements").value(1))
+                .andExpect(jsonPath("$.data.content[0].actorId").value(systemAdmin.getId()))
+                .andExpect(jsonPath("$.data.content[0].reason").value("Confirmed on staff roster"));
+
+        patchJson(endpoint, systemToken, Map.of("email", student.getEmail(),
+                "approved", false, "reason", "Staff access ended"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.assignedRole").value("STUDENT"));
+        assertThat(userDataService.getById(student.getId()).getRole()).isEqualTo(Role.STUDENT);
+        getJson(audit, systemToken).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.totalElements").value(2));
+    }
+
+    @Test
+    void pendingFacultyUsesStudentPermissionsUntilApproved() throws Exception {
+        User faculty = newUser(Role.FACULTY_STAFF);
+        jdbcTemplate.update("UPDATE users SET faculty_approved = false WHERE id = ?", faculty.getId());
+        assertThat(userDataService.getById(faculty.getId()).getRole()).isEqualTo(Role.STUDENT);
+
+        var court = newFacility(SportType.BADMINTON, 10);
+        var body = bookingBody(court, day(3), "10:00", "11:00", 4,
+                BookingCategory.FACULTY_STAFF);
+        String facultyToken = tokenFor(faculty);
+        postJson("/api/v1/bookings", facultyToken, body).andExpect(status().isForbidden());
+
+        String admin = tokenFor(newUser(Role.SYSTEM_ADMIN));
+        patchJson("/api/v1/admin/faculty-access", admin, Map.of("email", faculty.getEmail(),
+                "approved", true, "reason", "Confirmed on staff roster")).andExpect(status().isOk());
+
+        postJson("/api/v1/bookings", facultyToken, body).andExpect(status().isCreated());
     }
 
     @Test
