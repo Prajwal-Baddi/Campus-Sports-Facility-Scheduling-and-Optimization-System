@@ -2,6 +2,7 @@
 package com.campus.scheduling.engine.wt;
 
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -218,6 +219,30 @@ class BookingApiIntegrationTest extends AbstractIntegrationTest {
 
         getJson(url, studentToken).andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.content[0].freeWindows", hasSize(1)));
+    }
+
+    @Test
+    void onlyEligibleRolesSeeOverrideWindowsAndMaintenanceStaysBlocked() throws Exception {
+        LocalDate date = day(3);
+        book(studentToken, court, date, "10:00", "11:00", 4, BookingCategory.STUDENT);
+        String adminToken = tokenFor(newUser(Role.SYSTEM_ADMIN));
+        String facultyToken = tokenFor(newUser(Role.FACULTY_STAFF));
+        postJson("/api/v1/admin/facilities/" + court.getId() + "/maintenance", adminToken, Map.of(
+                "startDateTime", date + "T12:00:00", "endDateTime", date + "T13:00:00",
+                "reason", "Court maintenance")).andExpect(status().isCreated());
+
+        String url = "/api/v1/facilities/availability?date=" + date + "&facilityId=" + court.getId();
+        getJson(url, studentToken).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.content[0].overrideWindows", hasSize(0)));
+
+        for (String token : List.of(facultyToken, adminToken)) {
+            getJson(url, token).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.content[0].freeWindows[0].endTime", startsWith("10:00")))
+                    .andExpect(jsonPath("$.data.content[0].overrideWindows", hasSize(2)))
+                    .andExpect(jsonPath("$.data.content[0].overrideWindows[0].startTime", startsWith("06:00")))
+                    .andExpect(jsonPath("$.data.content[0].overrideWindows[0].endTime", startsWith("12:00")))
+                    .andExpect(jsonPath("$.data.content[0].overrideWindows[1].startTime", startsWith("13:00")));
+        }
     }
 
     @Test

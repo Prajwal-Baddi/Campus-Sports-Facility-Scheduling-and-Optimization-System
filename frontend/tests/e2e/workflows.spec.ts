@@ -68,6 +68,7 @@ async function mockBackend(
   page: Page,
   options: {
     conflict?: boolean;
+    bookedSlotForOverride?: boolean;
     offline?: boolean;
     unauthorized?: boolean;
     role?: Role;
@@ -137,7 +138,12 @@ async function mockBackend(
             openingTime: facility.openingTime,
             closingTime: facility.closingTime,
             bookable: true,
-            freeWindows: [{ startTime: "06:00:00", endTime: "22:00:00" }],
+            freeWindows: options.bookedSlotForOverride
+              ? [{ startTime: "06:00:00", endTime: "10:00:00" }, { startTime: "11:00:00", endTime: "12:00:00" }]
+              : [{ startTime: "06:00:00", endTime: "22:00:00" }],
+            overrideWindows: options.bookedSlotForOverride
+              ? [{ startTime: "06:00:00", endTime: "12:00:00" }]
+              : [],
           },
         ]),
       );
@@ -854,18 +860,24 @@ test("faculty can explicitly request a student override without receiving admini
   page,
 }) => {
   await signedIn(page, "FACULTY_STAFF");
-  const calls = await mockBackend(page);
-  await reviewBooking(page);
+  const calls = await mockBackend(page, { bookedSlotForOverride: true });
+  await page.goto("/calendar?facilityId=3&date=" + tomorrow());
+  await expect(page.getByRole("link", { name: "Review override for " + tomorrow() + " at 12:00" })).toHaveCount(0);
+  await page.getByRole("link", { name: "Review override for " + tomorrow() + " at 10:00" }).click();
+  const next = page.getByRole("button", { name: "Continue", exact: true });
+  await next.click();
+  await next.click();
+  await expect(page.getByLabel("Start time")).toHaveValue("10:00");
+  await expect(page.getByRole("button", { name: /10:30 to 11:00/ })).toBeVisible();
+  await next.click();
   await expect(
     page.getByRole("link", { name: "Facility management", exact: true }),
   ).toHaveCount(0);
-  await page.getByRole("button", { name: "Back", exact: true }).click();
   const toggle = page.getByRole("checkbox", {
     name: "Request faculty priority override",
     exact: true,
   });
-  await expect(toggle).not.toBeChecked();
-  await toggle.check();
+  await expect(toggle).toBeChecked();
   await page
     .getByLabel("Required justification")
     .fill(

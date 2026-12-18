@@ -77,6 +77,7 @@ export interface Availability {
   closingTime: string;
   bookable: boolean;
   freeWindows: Window[];
+  overrideWindows?: Window[];
 }
 export interface Booking {
   id: number;

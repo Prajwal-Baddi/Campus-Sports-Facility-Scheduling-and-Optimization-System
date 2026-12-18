@@ -12,6 +12,7 @@ import com.campus.scheduling.common.enums.SportType;
  * @param bookable    false if the facility is inactive (then {@code freeWindows} is empty)
  * @param freeWindows windows inside operating hours with no confirmed booking, maintenance, or
  *                    (for today) time that has already passed; earliest first
+ * @param overrideWindows windows that may be reviewed for an override, including free time
  */
 public record FacilityAvailability(
         Long facilityId,
@@ -22,9 +23,11 @@ public record FacilityAvailability(
         LocalTime openingTime,
         LocalTime closingTime,
         boolean bookable,
-        List<TimeWindowResponse> freeWindows) {
+        List<TimeWindowResponse> freeWindows,
+        List<TimeWindowResponse> overrideWindows) {
 
     public FacilityAvailability {
         freeWindows = List.copyOf(freeWindows);
+        overrideWindows = List.copyOf(overrideWindows);
     }
 }

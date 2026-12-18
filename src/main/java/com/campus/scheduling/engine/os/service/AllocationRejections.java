@@ -22,7 +22,8 @@ public final class AllocationRejections {
     private static final Set<RejectionCode> PERMISSION = EnumSet.of(
             RejectionCode.CATEGORY_NOT_PERMITTED,
             RejectionCode.OVERRIDE_DISABLED,
-            RejectionCode.OVERRIDE_ROLE_NOT_ALLOWED);
+            RejectionCode.OVERRIDE_ROLE_NOT_ALLOWED,
+            RejectionCode.OVERRIDE_SCOPE_NOT_ALLOWED);
 
     private static final Set<RejectionCode> HARD_RULE = EnumSet.of(
             RejectionCode.INVALID_REQUEST,

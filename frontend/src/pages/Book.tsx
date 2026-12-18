@@ -78,7 +78,7 @@ export default function Book() {
     participantCount: 1,
     category: allowedCategories[0],
     purpose: "",
-    overrideRequested: false,
+    overrideRequested: params.get("override") === "true" && canRequestOverride(user.role, categories(user.role)[0]),
     overrideReason: "",
   }));
   const input = allowedCategories.includes(draft.category)
@@ -159,7 +159,7 @@ export default function Book() {
     )
       error = `Choose a date from today through ${formatDate(addDays(today(), policy.advance))}.`;
     if (step === 2) {
-      error = validateBooking(input) || "";
+      error = validateBooking({ ...input, overrideRequested: false }) || "";
       if (
         !error &&
         f &&

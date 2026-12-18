@@ -1,5 +1,8 @@
 package com.campus.scheduling.engine.wt;
 
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.greaterThanOrEqualTo;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -16,9 +19,19 @@ import java.time.LocalDate;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.springframework.mail.MailSendException;
+import org.springframework.mail.SimpleMailMessage;
+import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.ResultActions;
 
+@TestPropertySource(properties = {"app.email.from=bookings@campus.test", "management.health.mail.enabled=false"})
 class OverrideIntegrationTest extends AbstractIntegrationTest {
+
+    @MockitoBean
+    private JavaMailSender mailSender;
 
     private static final String REASON = "Annual sports day for the whole campus";
 
@@ -68,11 +81,32 @@ class OverrideIntegrationTest extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$.data.statusReason", containsString("priority override")));
         assertThat(confirmedCount()).isEqualTo(1);
 
+        ArgumentCaptor<SimpleMailMessage> email = ArgumentCaptor.forClass(SimpleMailMessage.class);
+        verify(mailSender).send(email.capture());
+        assertThat(email.getValue().getTo()).containsExactly(student.getEmail());
+        assertThat(email.getValue().getText()).contains(ground.getName(), date.toString(),
+                "10:00 to 11:00", "Booking reference: " + victimId);
+
         getJson("/api/v1/admin/audit-logs?action=PRIORITY_OVERRIDE&entityId=" + newId, adminToken)
                 .andExpect(jsonPath("$.data.totalElements").value(1))
                 .andExpect(jsonPath("$.data.content[0].reason").value(REASON));
         getJson("/api/v1/admin/audit-logs?action=BOOKING_DISPLACED&entityId=" + victimId, adminToken)
                 .andExpect(jsonPath("$.data.totalElements").value(1));
+    }
+
+    @Test
+    void emailFailureDoesNotUndoDisplacementOfAStudentsOthersBooking() throws Exception {
+        long victimId = book(studentToken, ground, date, "10:00", "11:00", 10, BookingCategory.OTHERS);
+        doThrow(new MailSendException("SMTP unavailable"))
+                .when(mailSender).send(org.mockito.ArgumentMatchers.any(SimpleMailMessage.class));
+
+        postJson("/api/v1/bookings", adminToken, overrideBody("10:00", "11:00", 10, REASON))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.displacedBookingIds[0]").value(victimId));
+
+        getJson("/api/v1/bookings/" + victimId, studentToken).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("DISPLACED"));
+        verify(mailSender).send(org.mockito.ArgumentMatchers.any(SimpleMailMessage.class));
     }
 
     @Test
@@ -84,6 +118,7 @@ class OverrideIntegrationTest extends AbstractIntegrationTest {
 
         getJson("/api/v1/bookings/" + victimId, adminToken)
                 .andExpect(jsonPath("$.data.status").value("CONFIRMED"));
+        verifyNoInteractions(mailSender);
         getJson("/api/v1/admin/audit-logs?action=BOOKING_REJECTED&entityId=" + ground.getId(), adminToken)
                 .andExpect(jsonPath("$.data.totalElements", greaterThanOrEqualTo(1)));
     }
@@ -153,4 +188,40 @@ class OverrideIntegrationTest extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$.data.status").value("CONFIRMED"));
         assertThat(confirmedCount()).isEqualTo(1);
     }
+
+    @Test
+    void facultyOverrideDisplacesStudentAndCreatesAuditedConfirmedBooking() throws Exception {
+        long victimId = book(studentToken, ground, date, "19:00", "20:00", 4, BookingCategory.STUDENT);
+        String facultyToken = tokenFor(newUser(Role.FACULTY_STAFF));
+        Map<String, Object> body = bookingBody(ground, date, "19:00", "20:00", 4, BookingCategory.FACULTY_STAFF);
+        body.put("overrideRequested", true);
+        body.put("overrideReason", REASON);
+        ResultActions result = postJson("/api/v1/bookings", facultyToken, body)
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.booking.status").value("CONFIRMED"))
+                .andExpect(jsonPath("$.data.booking.policyReference").value("PRIORITY_OVERRIDE:FACULTY_STAFF"))
+                .andExpect(jsonPath("$.data.displacedBookingIds[0]").value(victimId));
+        long newId = read(result).at("/data/booking/id").asLong();
+        getJson("/api/v1/bookings/" + victimId, studentToken)
+                .andExpect(jsonPath("$.data.status").value("DISPLACED"));
+        getJson("/api/v1/admin/audit-logs?action=PRIORITY_OVERRIDE&entityId=" + newId, adminToken)
+                .andExpect(jsonPath("$.data.totalElements").value(1));
+        assertThat(confirmedCount()).isEqualTo(1);
+        getJson("/api/v1/admin/audit-logs", facultyToken).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void facultyCannotOverrideAnotherFacultyReservation() throws Exception {
+        String firstFaculty = tokenFor(newUser(Role.FACULTY_STAFF));
+        long victimId = book(firstFaculty, ground, date, "19:00", "20:00", 4, BookingCategory.FACULTY_STAFF);
+        Map<String, Object> body = bookingBody(ground, date, "19:00", "20:00", 4, BookingCategory.FACULTY_STAFF);
+        body.put("overrideRequested", true);
+        body.put("overrideReason", REASON);
+        postJson("/api/v1/bookings", tokenFor(newUser(Role.FACULTY_STAFF)), body)
+                .andExpect(status().isForbidden());
+        getJson("/api/v1/bookings/" + victimId, adminToken)
+                .andExpect(jsonPath("$.data.status").value("CONFIRMED"));
+        assertThat(confirmedCount()).isEqualTo(1);
+    }
+
 }

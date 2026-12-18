@@ -14,7 +14,7 @@ import jakarta.validation.constraints.Size;
 
 /**
  * Request to book {@code [startTime, endTime)} on {@code date}. Times are campus-local,
- * for example {@code "18:00"}. To displace lower-priority bookings an authorized administrator sets
+ * for example {@code "18:00"}. To displace lower-priority bookings an authorized faculty member or administrator sets
  * {@code overrideRequested} and gives a written {@code overrideReason}.
  */
 @StartBeforeEnd(start = "startTime", end = "endTime", message = "The end time must be after the start time.")

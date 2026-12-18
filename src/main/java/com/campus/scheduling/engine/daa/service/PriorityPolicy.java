@@ -108,6 +108,13 @@ public class PriorityPolicy {
             reasons.add(RejectionReason.of(RejectionCode.OVERRIDE_ROLE_NOT_ALLOWED));
         }
 
+        // Faculty may replace student reservations only; broader overrides remain administrative.
+        if (request.requesterRole() == Role.FACULTY_STAFF
+                && (request.category() != BookingCategory.FACULTY_STAFF
+                    || conflicts.stream().anyMatch(conflict -> conflict.category() != BookingCategory.STUDENT))) {
+            reasons.add(RejectionReason.of(RejectionCode.OVERRIDE_SCOPE_NOT_ALLOWED));
+        }
+
         String justification = request.overrideReason() == null ? "" : request.overrideReason().trim();
         if (justification.length() < policy.minReasonLength()) {
             reasons.add(RejectionReason.of(RejectionCode.OVERRIDE_REASON_TOO_SHORT,

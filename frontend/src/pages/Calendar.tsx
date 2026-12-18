@@ -3,10 +3,13 @@ import { Link, useSearchParams } from "react-router-dom";
 import { useQueries } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight, CalendarDays } from "lucide-react";
 import { useFacilities } from "../hooks/queries";
+import { useAuth } from "../context/AuthContext";
 import { facilitiesApi } from "../api/facilitiesApi";
 import {
   addDays,
   clock,
+  canRequestOverride,
+  canReviewBookedSlot,
   formatDate,
   freeAt,
   inputDate,
@@ -22,6 +25,8 @@ import {
 } from "../components/Common";
 export default function Calendar() {
   const [params] = useSearchParams();
+  const { session } = useAuth();
+  const canReview = canRequestOverride(session?.user.role, "FACULTY_STAFF");
   const [selected, setSelected] = useState(
     Number(params.get("facilityId")) || 0,
   );
@@ -131,7 +136,8 @@ export default function Calendar() {
       <div className="calendar-legend">
         <span className="legend-free">Available</span>
         <span className="legend-blocked">Unavailable</span>
-        <span>Bookings, maintenance, or elapsed time</span>
+        {canReview && <span className="legend-override">Booked ? Review override</span>}
+        <span>Availability can change before confirmation.</span>
       </div>
       {facilities.isPending ? (
         <Skeleton />
@@ -176,7 +182,9 @@ export default function Calendar() {
                         day < today() || day > addDays(today(), policy.advance);
                       const available =
                         !!a?.bookable &&
-                        freeAt(a.freeWindows, slot, slot + policy.slot);
+                        freeAt(a.freeWindows, slot, slot + policy.min);
+                      const showOverride = canReview && canReviewBookedSlot(a, slot);
+                      const slotPath = "/book?facilityId=" + id + "&date=" + day + "&startTime=" + clock(slot);
                       return (
                         <td key={day}>
                           {outside ? (
@@ -193,9 +201,17 @@ export default function Calendar() {
                             <Link
                               className="slot free"
                               aria-label={`Book ${day} at ${clock(slot)}`}
-                              to={`/book?facilityId=${id}&date=${day}&startTime=${clock(slot)}&endTime=${clock(slot + policy.slot)}`}
+                              to={`/book?facilityId=${id}&date=${day}&startTime=${clock(slot)}&endTime=${clock(slot + policy.min)}`}
                             >
                               Available
+                            </Link>
+                          ) : showOverride ? (
+                            <Link
+                              className="slot booked-override"
+                              aria-label={"Review override for " + day + " at " + clock(slot)}
+                              to={slotPath + "&endTime=" + clock(slot + policy.min) + "&override=true"}
+                            >
+                              Review override
                             </Link>
                           ) : (
                             <span className="slot blocked">Unavailable</span>
@@ -217,9 +233,8 @@ export default function Calendar() {
         </div>
       )}
       <Notice>
-        The availability API combines bookings, maintenance, and elapsed time.
-        It does not expose individual maintenance periods. A slot is reserved
-        only after the backend confirms your booking.
+        The backend confirms the slot when you book. {canReview &&
+          "Review override opens a booked time for an eligibility check and explicit confirmation."}
       </Notice>
       {facilities.data && facilities.data.totalPages > 1 && (
         <p className="small-copy">

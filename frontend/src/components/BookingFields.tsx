@@ -11,6 +11,7 @@ import {
   clock,
   formatDate,
   canRequestOverride,
+  canReviewBookedSlot,
   label,
   minutes,
   policy,
@@ -45,6 +46,13 @@ export function BookingFields({
   const { session } = useAuth();
   const user = session!.user;
   const f = facility.data;
+  const day = step === 2 ? availability.data?.content[0] : undefined;
+  const candidateStarts = (day?.overrideWindows ?? []).flatMap((window) => {
+    const start = Math.ceil(minutes(window.startTime) / policy.slot) * policy.slot;
+    const last = minutes(window.endTime) - policy.min;
+    return Array.from({ length: Math.max(0, Math.floor((last - start) / policy.slot) + 1) },
+      (_, index) => start + index * policy.slot).filter((slot) => canReviewBookedSlot(day, slot));
+  });
   return (
     <>
       {step === 0 && (
@@ -193,6 +201,7 @@ export function BookingFields({
                   key={w.startTime}
                   onClick={() =>
                     update({
+                      overrideRequested: false,
                       startTime: time(w.startTime),
                       endTime: clock(
                         Math.min(
@@ -213,6 +222,23 @@ export function BookingFields({
               No free windows are listed for this date. Choose another day or
               request alternatives after reviewing your preferred time.
             </Notice>
+          )}
+          {!availability.error && canRequestOverride(user.role, "FACULTY_STAFF") && candidateStarts.length > 0 && (
+            <>
+              <h3>Booked times for override review</h3>
+              <div className="time-options">
+                {candidateStarts.map((slot) => (
+                  <button type="button" className="time-option" key={slot} onClick={() => update({
+                    startTime: clock(slot),
+                    endTime: clock(slot + policy.min),
+                    category: user.role === "FACULTY_STAFF" ? "FACULTY_STAFF" : input.category,
+                    overrideRequested: true,
+                  })}>
+                    {clock(slot)} to {clock(slot + policy.min)} ? Review override
+                  </button>
+                ))}
+              </div>
+            </>
           )}
           <Notice>
             These windows are advisory. The backend makes the final availability

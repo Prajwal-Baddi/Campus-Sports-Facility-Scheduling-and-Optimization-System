@@ -15,6 +15,7 @@ public enum RejectionCode {
     COMPETING_REQUEST_PREFERRED("Another overlapping request was preferred by the allocation optimizer."),
     OVERRIDE_DISABLED("Priority overrides are currently disabled."),
     OVERRIDE_ROLE_NOT_ALLOWED("Your role is not permitted to request a priority override."),
+    OVERRIDE_SCOPE_NOT_ALLOWED("Faculty overrides require the Faculty/Staff category and may displace only student bookings."),
     OVERRIDE_REASON_TOO_SHORT("A priority override requires a written justification."),
     OVERRIDE_PRIORITY_NOT_HIGHER("The request does not have a strictly higher priority than every conflicting booking."),
     OVERRIDE_TOO_MANY_BOOKINGS("The override would displace more bookings than the policy allows."),

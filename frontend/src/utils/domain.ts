@@ -1,4 +1,4 @@
-import type { BookingInput, Category, Role, Window } from "../types";
+import type { Availability, BookingInput, Category, Role, Window } from "../types";
 export const sports = [
   "BADMINTON",
   "BASKETBALL",
@@ -79,6 +79,13 @@ export const freeAt = (windows: Window[], start: number, end: number) =>
   windows.some(
     (w) => minutes(w.startTime) <= start && minutes(w.endTime) >= end,
   );
+export function canReviewBookedSlot(availability: Availability | undefined, start: number) {
+  const end = start + policy.min;
+  return !!availability?.bookable &&
+    freeAt(availability.overrideWindows ?? [], start, end) &&
+    !freeAt(availability.freeWindows, start, end);
+}
+
 export function validateBooking(v: BookingInput): string | null {
   if (!v.facilityId || !v.date || !v.startTime || !v.endTime)
     return "Select a facility, date, and both start and end times.";

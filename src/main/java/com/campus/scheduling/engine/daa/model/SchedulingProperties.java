@@ -145,7 +145,7 @@ public record SchedulingProperties(
      * Policy for priority overrides: when a higher-priority request may displace confirmed bookings.
      *
      * @param enabled             master switch; when false no override is ever allowed
-     * @param allowedRoles        roles that may request an override (administrative roles only)
+     * @param allowedRoles        roles that may request an override (faculty/staff and administrative roles only)
      * @param minReasonLength     minimum length of the written justification
      * @param maxDisplacedBookings maximum number of bookings one override may displace
      * @param minNoticeMinutes    minimum notice before the displaced booking starts
@@ -160,9 +160,9 @@ public record SchedulingProperties(
         public OverridePolicy {
             Set<Role> roles = allowedRoles == null ? Set.<Role>of() : allowedRoles;
             for (Role role : roles) {
-                if (!role.isAdmin()) {
+                if (!role.isAdmin() && role != Role.FACULTY_STAFF) {
                     throw new IllegalArgumentException(
-                            "app.scheduling.override.allowed-roles may only contain administrative roles, not " + role);
+                            "app.scheduling.override.allowed-roles may only contain faculty/staff or administrative roles, not " + role);
                 }
             }
             allowedRoles = roles.isEmpty()

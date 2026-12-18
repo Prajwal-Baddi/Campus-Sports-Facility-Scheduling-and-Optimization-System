@@ -8,6 +8,7 @@ import java.util.Map;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 
 import com.campus.scheduling.common.enums.AuditAction;
@@ -66,6 +67,7 @@ public class BookingWorkflowService {
     private final UserDataService userDataService;
     private final AuditService auditService;
     private final Clock clock;
+    private final ApplicationEventPublisher events;
 
     public BookingWorkflowService(TransactionalExecutor executor,
                                   BookingLockService lockService,
@@ -76,7 +78,8 @@ public class BookingWorkflowService {
                                   BookingDataService bookingDataService,
                                   UserDataService userDataService,
                                   AuditService auditService,
-                                  Clock clock) {
+                                  Clock clock,
+                                  ApplicationEventPublisher events) {
         this.executor = executor;
         this.lockService = lockService;
         this.consistencyChecker = consistencyChecker;
@@ -87,6 +90,7 @@ public class BookingWorkflowService {
         this.userDataService = userDataService;
         this.auditService = auditService;
         this.clock = clock;
+        this.events = events;
     }
 
     // ------------------------------------------------------------------ create (with optional override)
@@ -145,6 +149,13 @@ public class BookingWorkflowService {
                 decision.policyReference(), blankToNull(request.purpose())));
 
         writeCreateAudit(user, booking, decision, request, victims);
+        for (Booking victim : victims) {
+            User owner = victim.getUser();
+            if (owner.getRole() == Role.STUDENT) {
+                events.publishEvent(new StudentBookingDisplaced(victim.getId(), owner.getEmail(),
+                        facility.getName(), victim.getBookingDate(), victim.getStartTime(), victim.getEndTime()));
+            }
+        }
 
         List<Long> displacedIds = victims.stream().map(Booking::getId).toList();
         return new CreateAttempt(new BookingWorkflowResult(BookingView.from(booking), displacedIds), null);

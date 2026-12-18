@@ -1668,6 +1668,17 @@ dialog::backdrop {
   background: #dceccf;
   border-color: #b6d49e;
 }
+.slot.booked-override {
+  background: var(--surface);
+  color: var(--text);
+  border: 1px dashed #b48435;
+}
+.slot.booked-override:hover {
+  background: var(--surface-hover);
+}
+.calendar-legend > .legend-override::before {
+  background: #b48435;
+}
 .slot.blocked {
   background: repeating-linear-gradient(
     135deg,

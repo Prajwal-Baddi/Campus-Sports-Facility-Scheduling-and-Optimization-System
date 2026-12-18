@@ -84,7 +84,7 @@ public class FacilityController {
             @AuthenticationPrincipal AuthenticatedUser principal) {
         Pageable pageable = pageRequestFactory.create(page, size, sort, direction, SORTABLE_FIELDS, DEFAULT_SORT);
         return ApiResponse.ok(facilityQueryService.availability(
-                date, facilityId, sportType, pageable, principal.role().isAdmin()));
+                date, facilityId, sportType, pageable, principal.role()));
     }
 
     @GetMapping("/{id}")
