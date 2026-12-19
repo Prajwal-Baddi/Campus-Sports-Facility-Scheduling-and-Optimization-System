@@ -148,6 +148,16 @@ public class Booking extends AuditableEntity {
      *
      * @throws InvalidStateTransitionException if the booking is not {@code CONFIRMED}
      */
+    public void waitlist() {
+        status = BookingStatus.WAITLISTED;
+        refreshActiveSlotKey();
+    }
+
+    public void confirmFromWaitlist() {
+        transitionTo(BookingStatus.CONFIRMED);
+        statusReason = null;
+    }
+
     public void cancel(String reason) {
         transitionTo(BookingStatus.CANCELLED);
         this.statusReason = reason;

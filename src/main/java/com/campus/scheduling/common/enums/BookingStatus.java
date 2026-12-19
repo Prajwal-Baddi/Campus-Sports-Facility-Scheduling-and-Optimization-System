@@ -20,6 +20,7 @@ import java.util.Set;
  */
 public enum BookingStatus {
     CONFIRMED,
+    WAITLISTED,
     CANCELLED,
     DISPLACED,
     COMPLETED,
@@ -40,7 +41,7 @@ public enum BookingStatus {
     }
 
     public boolean isTerminal() {
-        return this != CONFIRMED;
+        return this != CONFIRMED && this != WAITLISTED;
     }
 
     /**
@@ -50,6 +51,7 @@ public enum BookingStatus {
         return switch (this) {
             case CONFIRMED -> target == CANCELLED || target == DISPLACED
                     || target == COMPLETED || target == NO_SHOW;
+            case WAITLISTED -> target == CONFIRMED || target == CANCELLED;
             case CANCELLED, DISPLACED, COMPLETED, NO_SHOW -> false;
         };
     }

@@ -63,12 +63,13 @@ class BookingApiIntegrationTest extends AbstractIntegrationTest {
         getJson("/api/v1/bookings/my", studentToken).andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.content[?(@.id==" + id + ")]").isNotEmpty());
 
-        // conflicts: identical and partially overlapping slots are refused, an adjacent slot is fine
+        // Occupied requests join the waitlist; adjacent slots can still be confirmed.
         postJson("/api/v1/bookings", otherToken, bookingBody(court, date, "10:00", "11:00", 4, BookingCategory.STUDENT))
-                .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.error.code").value("BOOKING_CONFLICT"));
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.booking.status").value("WAITLISTED"));
         postJson("/api/v1/bookings", otherToken, bookingBody(court, date, "10:30", "11:30", 4, BookingCategory.STUDENT))
-                .andExpect(status().isConflict());
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.booking.status").value("WAITLISTED"));
         long otherId = book(otherToken, court, date, "11:00", "12:00", 4, BookingCategory.STUDENT);
 
         // rescheduling

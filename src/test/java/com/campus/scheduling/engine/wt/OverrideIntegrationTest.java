@@ -129,7 +129,8 @@ class OverrideIntegrationTest extends AbstractIntegrationTest {
 
         postJson("/api/v1/bookings", adminToken,
                 bookingBody(ground, date, "10:00", "11:00", 15, BookingCategory.INSTITUTIONAL_EVENT))
-                .andExpect(status().isConflict());
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.booking.status").value("WAITLISTED"));
 
         getJson("/api/v1/bookings/" + victimId, adminToken)
                 .andExpect(jsonPath("$.data.status").value("CONFIRMED"));

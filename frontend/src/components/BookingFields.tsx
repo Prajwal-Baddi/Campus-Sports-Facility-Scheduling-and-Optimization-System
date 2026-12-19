@@ -219,8 +219,8 @@ export function BookingFields({
             </div>
           ) : (
             <Notice>
-              No free windows are listed for this date. Choose another day or
-              request alternatives after reviewing your preferred time.
+              No free windows are listed for this date. Enter your preferred time
+              above to join the waitlist if it is already booked.
             </Notice>
           )}
           {!availability.error && canRequestOverride(user.role, "FACULTY_STAFF") && candidateStarts.length > 0 && (
@@ -241,8 +241,9 @@ export function BookingFields({
             </>
           )}
           <Notice>
-            These windows are advisory. The backend makes the final availability
-            decision.
+            If your requested time is already booked, your request joins the
+            waitlist. The highest-priority eligible request is confirmed when
+            the slot is released; equal priorities use request order.
           </Notice>
         </>
       )}

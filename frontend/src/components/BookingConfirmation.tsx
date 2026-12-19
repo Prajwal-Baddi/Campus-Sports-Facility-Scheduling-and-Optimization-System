@@ -11,6 +11,7 @@ export function BookingConfirmation({
   onReset: () => void;
 }) {
   const b = confirmed.booking;
+  const waiting = b.status === "WAITLISTED";
   return (
     <>
       <PageHeading
@@ -18,7 +19,7 @@ export function BookingConfirmation({
         title={
           b.status === "CONFIRMED"
             ? "You’re booked. See you on the court."
-            : "Your booking response is ready."
+            : waiting ? "You have joined the waitlist." : "Your booking response is ready."
         }
       />
       <section className="confirmation panel">
@@ -50,6 +51,7 @@ export function BookingConfirmation({
             <dd>{label(b.category)}</dd>
           </div>
         </dl>
+        {waiting && <Notice>Your request is saved. The highest-priority eligible request is confirmed when a slot is released. Check My bookings for updates.</Notice>}
         {confirmed.displacedBookingIds.length > 0 && (
           <Notice>
             This override displaced {confirmed.displacedBookingIds.length}{" "}

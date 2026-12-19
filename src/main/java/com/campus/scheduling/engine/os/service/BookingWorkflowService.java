@@ -21,6 +21,8 @@ import com.campus.scheduling.common.exception.OperationNotPermittedException;
 import com.campus.scheduling.common.exception.ResourceNotFoundException;
 import com.campus.scheduling.engine.daa.model.AllocationDecision;
 import com.campus.scheduling.engine.daa.model.RequestAnalysis;
+import com.campus.scheduling.engine.daa.model.RejectionCode;
+import com.campus.scheduling.engine.dbms.repository.BookingRepository;
 import com.campus.scheduling.engine.daa.model.SchedulingRequest;
 import com.campus.scheduling.engine.daa.model.TimeInterval;
 import com.campus.scheduling.engine.daa.service.AllocationDecider;
@@ -66,6 +68,7 @@ public class BookingWorkflowService {
     private final BookingDataService bookingDataService;
     private final UserDataService userDataService;
     private final AuditService auditService;
+    private final BookingRepository bookings;
     private final Clock clock;
     private final ApplicationEventPublisher events;
 
@@ -78,6 +81,7 @@ public class BookingWorkflowService {
                                   BookingDataService bookingDataService,
                                   UserDataService userDataService,
                                   AuditService auditService,
+                                  BookingRepository bookings,
                                   Clock clock,
                                   ApplicationEventPublisher events) {
         this.executor = executor;
@@ -89,6 +93,7 @@ public class BookingWorkflowService {
         this.bookingDataService = bookingDataService;
         this.userDataService = userDataService;
         this.auditService = auditService;
+        this.bookings = bookings;
         this.clock = clock;
         this.events = events;
     }
@@ -96,7 +101,7 @@ public class BookingWorkflowService {
     // ------------------------------------------------------------------ create (with optional override)
 
     /**
-     * Creates a confirmed booking, displacing lower-priority bookings only if the request asks for an
+     * Creates a confirmed booking or waitlists an occupied slot, displacing bookings only for an
      * override and every override rule is satisfied.
      *
      * @throws InvalidRequestException        malformed request (400)
@@ -126,9 +131,30 @@ public class BookingWorkflowService {
 
         SlotInspection inspection = consistencyChecker.inspect(
                 facility, request.date(), interval.start(), interval.end(), null);
-        AllocationDecision decision = allocationDecider.decide(
-                request.withVerifiedInstitutionalEmail(user.hasVerifiedInstitutionalEmail()), facility, inspection);
+        SchedulingRequest evaluated = request.withVerifiedInstitutionalEmail(user.hasVerifiedInstitutionalEmail());
+        AllocationDecision decision = allocationDecider.decide(evaluated, facility, inspection);
         if (!decision.isAllocated()) {
+
+            if (!request.overrideRequested() && decision.rejectionReasons().size() == 1
+                    && decision.rejectionReasons().getFirst().code() == RejectionCode.SLOT_OCCUPIED) {
+                List<Booking> waiting = bookings.findByFacilityIdAndBookingDateAndStatusOrderByPriorityWeightDescIdAsc(
+                        facility.getId(), request.date(), BookingStatus.WAITLISTED);
+                for (Booking existing : waiting) {
+                    if (existing.getUser().getId().equals(user.getId())
+                            && existing.getStartTime().equals(interval.start())
+                            && existing.getEndTime().equals(interval.end())) {
+                        return new CreateAttempt(new BookingWorkflowResult(BookingView.from(existing), List.of()), null);
+                    }
+                }
+                Booking queued = new Booking(user, facility, request.date(), interval.start(), interval.end(),
+                        request.participantCount(), request.category(), decision.requestWeight(),
+                        priorityPolicy.policyReference(evaluated, false), blankToNull(request.purpose()));
+                queued.waitlist();
+                queued = bookingDataService.save(queued);
+                auditService.record(user.getId(), AuditAction.BOOKING_CREATED, AuditLog.ENTITY_BOOKING,
+                        queued.getId(), "Added to waitlist", auditService.toMetadata(Map.of("status", "WAITLISTED")));
+                return new CreateAttempt(new BookingWorkflowResult(BookingView.from(queued), List.of()), null);
+            }
             return new CreateAttempt(null, decision);
         }
 
@@ -225,11 +251,11 @@ public class BookingWorkflowService {
     // ------------------------------------------------------------------ cancel
 
     /**
-     * Cancels a confirmed booking and releases its slot.
+     * Cancels a confirmed or waitlisted booking and promotes eligible waiting requests.
      *
      * @throws InvalidRequestException           missing identifiers or over-long reason (400)
      * @throws ResourceNotFoundException         booking missing, or not owned by a non-admin caller (404)
-     * @throws InvalidStateTransitionException   booking is not CONFIRMED (409)
+     * @throws InvalidStateTransitionException   booking is neither CONFIRMED nor WAITLISTED (409)
      * @throws BusinessRuleViolationException    booking has already ended (422)
      */
     public BookingView cancelBooking(CancelBookingCommand command) {
@@ -264,6 +290,7 @@ public class BookingWorkflowService {
             metadata.put("endTime", saved.getEndTime().toString());
             auditService.record(actor.getId(), AuditAction.BOOKING_CANCELLED, AuditLog.ENTITY_BOOKING,
                     saved.getId(), reason, auditService.toMetadata(metadata));
+            promoteWaitlist(locked.facility(), saved.getBookingDate());
             return BookingView.from(saved);
         });
     }
@@ -331,13 +358,42 @@ public class BookingWorkflowService {
             metadata.put("toEndTime", target.end().toString());
             metadata.put("ownerUserId", booking.getUser().getId());
 
+            java.time.LocalDate releasedDate = booking.getBookingDate();
             booking.reschedule(command.newDate(), target.start(), target.end());
             Booking saved = bookingDataService.save(booking);
 
             auditService.record(actor.getId(), AuditAction.BOOKING_RESCHEDULED, AuditLog.ENTITY_BOOKING,
                     saved.getId(), blankToNull(command.reason()), auditService.toMetadata(metadata));
+            promoteWaitlist(facility, releasedDate);
             return BookingView.from(saved);
         });
+    }
+
+
+    private void promoteWaitlist(Facility facility, java.time.LocalDate date) {
+        List<Booking> waiting = bookings.findByFacilityIdAndBookingDateAndStatusOrderByPriorityWeightDescIdAsc(
+                facility.getId(), date, BookingStatus.WAITLISTED);
+        for (Booking queued : waiting) {
+            User owner = queued.getUser();
+            SchedulingRequest request = new SchedulingRequest(owner.getId(), owner.getRole(), facility.getId(),
+                    date, queued.getStartTime(), queued.getEndTime(), queued.getParticipantCount(),
+                    queued.getCategory(), queued.getPurpose(), false, null, null)
+                    .withVerifiedInstitutionalEmail(owner.hasVerifiedInstitutionalEmail());
+            if (!owner.isActive()) continue;
+            try {
+                requestValidator.requireValid(request);
+            } catch (BusinessRuleViolationException | InvalidRequestException ex) {
+                continue;
+            }
+            SlotInspection inspection = consistencyChecker.inspect(facility, date,
+                    queued.getStartTime(), queued.getEndTime(), null);
+            if (allocationDecider.decide(request, facility, inspection).isAllocated()) {
+                queued.confirmFromWaitlist();
+                bookingDataService.save(queued);
+                auditService.record(owner.getId(), AuditAction.BOOKING_CREATED, AuditLog.ENTITY_BOOKING,
+                        queued.getId(), "Promoted from waitlist", auditService.toMetadata(Map.of("status", "CONFIRMED")));
+            }
+        }
     }
 
     // ------------------------------------------------------------------ helpers

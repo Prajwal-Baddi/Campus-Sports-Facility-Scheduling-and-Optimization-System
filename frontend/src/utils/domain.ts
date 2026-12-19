@@ -7,6 +7,7 @@ export const sports = [
   "TABLE_TENNIS",
 ] as const;
 export const statuses = [
+  "WAITLISTED",
   "CONFIRMED",
   "CANCELLED",
   "DISPLACED",

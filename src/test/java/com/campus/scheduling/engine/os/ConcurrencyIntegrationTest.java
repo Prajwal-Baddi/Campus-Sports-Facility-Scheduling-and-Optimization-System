@@ -103,7 +103,7 @@ class ConcurrencyIntegrationTest extends AbstractIntegrationTest {
     // ------------------------------------------------------------------ create
 
     @Test
-    void onlyOneOfManyIdenticalRequestsWins() throws Exception {
+    void identicalRequestsConfirmOneAndWaitlistTheRest() throws Exception {
         Facility court = newFacility(SportType.BADMINTON, 10);
         LocalDate date = day(6);
         List<Callable<BookingWorkflowResult>> tasks = new ArrayList<>();
@@ -115,14 +115,14 @@ class ConcurrencyIntegrationTest extends AbstractIntegrationTest {
 
         List<Outcome<BookingWorkflowResult>> outcomes = runConcurrently(tasks);
 
-        assertThat(successes(outcomes)).isEqualTo(1);
-        assertThat(failures(outcomes)).hasSize(7).allSatisfy(error -> assertThat(error)
-                .isInstanceOf(BookingConflictException.class));
+        assertThat(failures(outcomes)).isEmpty();
+        assertThat(outcomes).filteredOn(o -> o.value().booking().status().name().equals("WAITLISTED"))
+                .hasSize(7);
         assertThat(confirmedCount(court)).isEqualTo(1);
     }
 
     @Test
-    void partiallyOverlappingRequestsNeverBothSucceed() throws Exception {
+    void partiallyOverlappingRequestsNeverBothConfirm() throws Exception {
         // The unique slot constraint cannot see these overlaps; only the facility lock prevents them.
         Facility court = newFacility(SportType.BADMINTON, 10);
         LocalDate date = day(6);
@@ -136,10 +136,11 @@ class ConcurrencyIntegrationTest extends AbstractIntegrationTest {
 
         List<Outcome<BookingWorkflowResult>> outcomes = runConcurrently(tasks);
 
-        assertThat(successes(outcomes)).isBetween(1L, 4L);
-        assertThat(failures(outcomes)).allSatisfy(error -> assertThat(error)
-                .isInstanceOf(BookingConflictException.class));
-        assertThat(confirmedCount(court)).isEqualTo(successes(outcomes));
+        assertThat(failures(outcomes)).isEmpty();
+        long confirmed = outcomes.stream()
+                .filter(o -> o.value().booking().status().name().equals("CONFIRMED")).count();
+        assertThat(confirmed).isBetween(1L, 4L);
+        assertThat(confirmedCount(court)).isEqualTo(confirmed);
         assertNoOverlaps(court, date);
     }
 

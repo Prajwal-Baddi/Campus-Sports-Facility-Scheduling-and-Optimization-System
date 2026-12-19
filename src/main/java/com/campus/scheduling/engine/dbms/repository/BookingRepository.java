@@ -27,6 +27,9 @@ import jakarta.persistence.LockModeType;
 
 public interface BookingRepository extends JpaRepository<Booking, Long>, JpaSpecificationExecutor<Booking> {
 
+    List<Booking> findByFacilityIdAndBookingDateAndStatusOrderByPriorityWeightDescIdAsc(
+            Long facilityId, LocalDate bookingDate, BookingStatus status);
+
     /**
      * Specification search with user and facility loaded in the same query (no N+1).
      * The entity graph is applied to the page query only, not to the count query.

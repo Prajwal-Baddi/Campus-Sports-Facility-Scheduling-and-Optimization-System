@@ -936,3 +936,16 @@ test("faculty override selection is cleared when switching away from the Faculty
     page.getByRole("button", { name: "Confirm booking", exact: true }),
   ).toBeVisible();
 });
+
+test("occupied slot records a waitlisted request and shows it without confirmed messaging", async ({ page }) => {
+  await signedIn(page);
+  await mockBackend(page);
+  await page.route("**/api/v1/bookings", async (route) => {
+    if (route.request().method() !== "POST") return route.fallback();
+    return route.fulfill({ status: 201, json: { success: true, data: { booking: { ...makeBooking(), status: "WAITLISTED" }, displacedBookingIds: [] } } });
+  });
+  await reviewBooking(page);
+  await page.getByRole("button", { name: "Confirm booking", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "You have joined the waitlist." })).toBeVisible();
+  await expect(page.getByText("Waitlisted", { exact: true })).toBeVisible();
+});

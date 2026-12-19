@@ -51,15 +51,15 @@ export function BookingActions({ booking: b }: { booking: Booking }) {
         <button className="text-button" onClick={() => open("detail")}>
           Details
         </button>
-        {editable && (
+        {(editable || b.status === "WAITLISTED") && (
           <>
-            <button
+            {editable && <button
               className="icon-button"
               aria-label={`Reschedule booking ${b.id}`}
               onClick={() => open("reschedule")}
             >
               <CalendarClock size={17} />
-            </button>
+            </button>}
             <button
               className="icon-button danger-text"
               aria-label={`Cancel booking ${b.id}`}
