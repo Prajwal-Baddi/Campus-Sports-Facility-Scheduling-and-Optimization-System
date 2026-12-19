@@ -392,6 +392,8 @@ public class BookingWorkflowService {
                 bookingDataService.save(queued);
                 auditService.record(owner.getId(), AuditAction.BOOKING_CREATED, AuditLog.ENTITY_BOOKING,
                         queued.getId(), "Promoted from waitlist", auditService.toMetadata(Map.of("status", "CONFIRMED")));
+                events.publishEvent(new WaitlistedBookingConfirmed(queued.getId(), owner.getEmail(),
+                        facility.getName(), queued.getBookingDate(), queued.getStartTime(), queued.getEndTime()));
             }
         }
     }
